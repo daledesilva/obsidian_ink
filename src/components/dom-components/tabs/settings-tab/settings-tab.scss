@@ -343,3 +343,75 @@
 input.ddc_ink_line-height-input {
     width: 4em;
 }
+
+/* Obsidian 1.13+ declarative settings layout: keep Ink's card styling and spacing intact. */
+.ddc_ink_settings {
+    .setting-items:has(> .ddc_ink_custom-card-slot) {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+        overflow: visible;
+    }
+
+    .setting-item.ddc_ink_custom-card-slot {
+        display: block;
+        border-top: none;
+        padding: 0;
+        margin: 0;
+        background: transparent;
+
+        > .ddc_ink_section-wrapper,
+        > .ddc_ink_section,
+        > .ddc_ink_legacy-migrate-card-wrapper {
+            width: 100%;
+        }
+
+        .ddc_ink_controls-header.setting-item {
+            padding: 0.85em 2.8em 0.85em 1.1em;
+        }
+
+        .ddc_ink_almostuseful-account-section .ddc_ink_controls-header--clickable.setting-item {
+            background-color: var(--interactive-accent);
+            color: var(--text-on-accent);
+
+            &:hover {
+                background-color: var(--interactive-accent-hover);
+            }
+        }
+    }
+
+    .setting-item.ddc_ink_intro-slot {
+        margin-bottom: 0.5em;
+
+        .ddc_ink_settings-tagline {
+            margin-top: 0;
+            margin-bottom: 1em;
+        }
+
+        hr {
+            margin: 0 0 1.25em 0;
+        }
+    }
+
+    .setting-group.ddc_ink_settings-card-group {
+        margin-top: 1.5em;
+        margin-bottom: 1.5em;
+        border: 2px solid var(--setting-items-background);
+        border-radius: var(--radius-l);
+        overflow: hidden;
+
+        > .setting-item-heading {
+            margin: 0;
+            padding: 0.75em 1em;
+            background-color: var(--setting-items-background);
+            border-bottom: none;
+        }
+
+        > .setting-items {
+            padding: 0.25em 1em 0.5em;
+            background: transparent;
+            border-radius: 0;
+        }
+    }
+}

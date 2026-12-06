@@ -1,6 +1,7 @@
 import { browser, expect } from "@wdio/globals";
 import { obsidianPage } from "wdio-obsidian-service";
 import { dismissBlockingPopups } from "./helpers/dismiss-popups";
+import { closeInkSettingsWindow, openInkSettingsWindow } from "./helpers/open-ink-settings";
 import { setActivateNextEmbedInLocalStorage } from "./helpers/ink-local-storage";
 
 ////////
@@ -244,22 +245,7 @@ describe("Writing Embed Buffer Lines — Settings", function () {
 	});
 
 	it("buffer lines setting appears in settings UI", async function () {
-		await browser.executeObsidianCommand("app:open-settings");
-		await browser.pause(500);
-
-		const modal = await browser.$(".modal-container");
-		await modal.waitForExist({ timeout: 5000 });
-
-		await browser.execute(() => {
-			const navItems = document.querySelectorAll(".vertical-tab-nav-item");
-			for (const item of navItems) {
-				if (item.textContent?.trim().toLowerCase() === "ink") {
-					(item as HTMLElement).click();
-					break;
-				}
-			}
-		});
-		await browser.pause(500);
+		const session = await openInkSettingsWindow();
 
 		const settingExists = await browser.execute(() => {
 			const names = document.querySelectorAll(".setting-item-name");
@@ -270,10 +256,8 @@ describe("Writing Embed Buffer Lines — Settings", function () {
 			return false;
 		});
 
+		await closeInkSettingsWindow(session);
 		expect(settingExists).toBe(true);
-
-		await browser.keys(["Escape"]);
-		await browser.pause(300);
 	});
 
 	it("changing buffer lines setting persists after save", async function () {

@@ -1,6 +1,7 @@
 import { App, normalizePath, TFile } from 'obsidian';
 import { parseSettingsFromUrl } from 'src/components/formats/current/utils/parse-settings-from-url';
 import { EmbedSettings } from 'src/types/embed-settings';
+import { isHtmlImageElement } from './dom-cross-window';
 import { InkEmbedKind } from './embed';
 
 export const INK_READING_PROCESSED_ATTR = 'data-ink-reading-processed';
@@ -77,7 +78,7 @@ export function findReadingModeInkEmbedCandidates(
 /** Obsidian nests img inside span.internal-embed — only the outer span is the embed marker. */
 function isNestedObsidianEmbedImg(embedMarkerEl: HTMLElement): boolean {
 	// Cross-window safe: popout windows have a different HTMLImageElement constructor.
-	if (!(embedMarkerEl.instanceOf(HTMLImageElement))) return false;
+	if (!isHtmlImageElement(embedMarkerEl)) return false;
 
 	const parentEmbedEl = embedMarkerEl.parentElement?.closest<HTMLElement>('.internal-embed[alt]');
 	return !!parentEmbedEl && parentEmbedEl !== embedMarkerEl;
@@ -161,7 +162,7 @@ function extractPartialEmbedFilepath(embedMarkerEl: HTMLElement): string | null 
 	}
 
 	// Cross-window safe: popout windows have a different HTMLImageElement constructor.
-	if (embedMarkerEl.instanceOf(HTMLImageElement) && embedMarkerEl.src) {
+	if (isHtmlImageElement(embedMarkerEl) && embedMarkerEl.src) {
 		return vaultRelativePathFromObsidianResource(embedMarkerEl.src);
 	}
 

@@ -30,6 +30,7 @@ import {
 	buildWritingPhotoJpegVaultPath,
 	buildWritingPhotoSourceImageRelativePath,
 } from './writing-photo-paths';
+import { rememberInkCompanionPhotoPaths } from './companion-photo-cleanup';
 import { renderStrokesToSvg, renderWritingStrokesToSvg } from 'src/ink-canvas/svg-export';
 import type { InkCanvasSnapshot } from 'src/ink-canvas/types';
 import { WRITING_PAGE_WIDTH } from 'src/constants';
@@ -124,6 +125,7 @@ export async function createInkFileFromPhotoTrace(
 
 	suppressAutoTranscribeOnNextVaultModify(svgPath);
 	const fileRef = await options.plugin.app.vault.create(svgPath, pageDataStr);
+	rememberInkCompanionPhotoPaths(fileRef.path, [sourceImageRelative]);
 
 	recordRecentFileSelection(isDrawingTarget ? 'inkDrawing' : 'inkWriting', fileRef.path);
 	// Display mode is session memory, separate from lock. Starting on photo

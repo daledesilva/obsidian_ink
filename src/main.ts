@@ -25,6 +25,7 @@ import { registerDrawingEmbed } from './components/formats/current/drawing/drawi
 import { registerWritingEmbed } from './components/formats/current/writing/writing-embed-extension/writing-embed-extension';
 import { registerReadingModeInkEmbeds } from './components/formats/current/reading-mode/register-reading-mode-ink-embeds';
 import { registerPasteEmbedHandler } from './components/formats/current/utils/paste-embed-handler';
+import { registerInkCompanionPhotoCleanup } from './logic/photo-trace/companion-photo-cleanup';
 import { setGlobals } from './stores/global-store';
 import { registerWritingView } from './components/formats/current/writing/writing-view/writing-view';
 import { registerDrawingView } from './components/formats/current/drawing/drawing-view/drawing-view';
@@ -286,6 +287,7 @@ export default class InkPlugin extends Plugin {
 					this.registerEditorExtension([inkEmbedsExtension()]);
 					registerPasteEmbedHandler(this);
 					registerReadingModeInkEmbeds(this);
+					registerInkCompanionPhotoCleanup(this);
 				});
 			}
 

@@ -14,7 +14,7 @@ import {
 	cancelPendingInkWorkspaceChromeHide,
 	requestInkWorkspaceChromeForNextDedicatedView,
 } from "src/logic/utils/ink-workspace-chrome";
-import { embedShouldActivateImmediately } from "src/logic/utils/storage";
+import { embedShouldActivateImmediately, hasActivateNextEmbedPending } from "src/logic/utils/storage";
 import { getBooxConnectionEnabled } from "src/logic/device-settings/device-settings";
 import { useBooxConnectionEnabled } from "src/logic/device-settings/use-boox-connection-enabled";
 import { verbose } from "src/logic/utils/universal-dev-logging";
@@ -235,14 +235,19 @@ export function WritingEmbed (props: {
 		}).catch(() => setWritingFormat('unknown'));
 	}, [props.writingFileRef]);
 
-	// On first mount
-	React.useEffect( () => {
-		if(embedShouldActivateImmediately() && props.embedId) {
-			window.setTimeout( () => {
+	// On first mount: wait until the timer fires before consuming the flag so an early
+	// workspace forceRebuild cannot swallow activateNextEmbed on a discarded widget.
+	React.useEffect(() => {
+		if (!props.embedId || !hasActivateNextEmbedPending()) return;
+		const timerId = window.setTimeout(() => {
+			if (embedShouldActivateImmediately()) {
 				void switchToEditMode();
-			},200);
-		}
-	}, [])
+			}
+		}, 200);
+		return () => {
+			window.clearTimeout(timerId);
+		};
+	}, []);
 
 	// Mirror drawing-embed: close or restore the Boox overlay when switching workspace leaves.
 	React.useEffect(() => {

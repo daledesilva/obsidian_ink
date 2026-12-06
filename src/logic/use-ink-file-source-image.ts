@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { TFile } from 'obsidian';
 import type InkPlugin from 'src/main';
 import { extractInkJsonFromSvg } from 'src/logic/utils/extractInkJsonFromSvg';
+import { rememberInkCompanionPhotoPaths } from 'src/logic/photo-trace/companion-photo-cleanup';
 import { resolveWritingSourceImageVaultPath } from 'src/logic/photo-trace/writing-photo-paths';
 
 //////////
@@ -27,6 +28,12 @@ export function useInkFileSourceImageUrl(
 				const svgContent = await plugin.app.vault.read(writingFile);
 				const pageData = extractInkJsonFromSvg(svgContent);
 				const sourceImageRelative = pageData?.meta.sourceImage;
+				if (pageData) {
+					rememberInkCompanionPhotoPaths(writingFile.path, [
+						pageData.meta.sourceImage,
+						pageData.meta.transcriptImage,
+					]);
+				}
 				if (!sourceImageRelative) {
 					if (!cancelled) setSourceImageUrl(null);
 					return;

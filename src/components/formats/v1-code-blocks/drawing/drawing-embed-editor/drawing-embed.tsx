@@ -5,7 +5,7 @@ import { TldrawDrawingEditorWrapper_v1 } from "../tldraw-drawing-editor/tldraw-d
 import InkPlugin from "src/main";
 import { InkFileData_v1 } from "src/components/formats/v1-code-blocks/types/file-data";
 import { openInkFile } from "src/logic/utils/open-file";
-import { embedShouldActivateImmediately } from "src/logic/utils/storage";
+import { embedShouldActivateImmediately, hasActivateNextEmbedPending } from "src/logic/utils/storage";
 // import { MigrationModal } from "src/components/dom-components/modals/migration-modal/migration-modal";
 import { getFullPageWidth } from "src/logic/utils/getFullPageWidth";
 import { verbose } from "src/logic/utils/universal-dev-logging";
@@ -67,17 +67,20 @@ export function DrawingEmbed_v1 (props: {
 
 	// On first mount
 	React.useEffect( () => {
-		if(embedShouldActivateImmediately()) {
-			// dispatch({ type: 'global-session/setActiveEmbedId', payload: embedId })
-			window.setTimeout( () => {
-				switchToEditMode();
-			},200);
+		let activateTimerId: number | undefined;
+		if (hasActivateNextEmbedPending()) {
+			activateTimerId = window.setTimeout( () => {
+				if (embedShouldActivateImmediately()) {
+					switchToEditMode();
+				}
+			}, 200);
 		}
 		
 		window.addEventListener('resize', handleResize);
 		handleResize();
 
         return () => {
+			if (activateTimerId !== undefined) window.clearTimeout(activateTimerId);
 			window.removeEventListener('resize', handleResize);
 		}
 	}, [])

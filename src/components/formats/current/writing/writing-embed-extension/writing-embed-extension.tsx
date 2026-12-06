@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { Extension, RangeSetBuilder, StateEffect, StateField, Transaction } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/view';
-import { editorLivePreviewField, MarkdownView, normalizePath, Notice, TFile } from 'obsidian';
+import { editorInfoField, editorLivePreviewField, MarkdownView, normalizePath, Notice, TFile } from 'obsidian';
 import InkPlugin from 'src/main';
 import * as React from 'react';
 import { createRoot, Root } from 'react-dom/client';
@@ -43,6 +43,7 @@ import {
 	readWritingFileAspectRatio,
 } from 'src/logic/utils/writing-embed-aspect-ratio';
 import { embedsInEditModeAtom } from '../writing-embed/writing-embed';
+import { createDetachedDiv } from 'src/logic/utils/dom-cross-window';
 
 
 // Parity with drawing v2, but simplified (no width/aspect updates for writing embeds)
@@ -76,7 +77,7 @@ export class WritingEmbedWidget extends WidgetType {
     }
 
     toDOM(view: EditorView): HTMLElement {
-        const rootEl = createDiv();
+        const rootEl = createDetachedDiv(view.dom.ownerDocument);
         this.rootEl = rootEl; // Store reference for later height updates
         rootEl.className = 'ddc_ink_widget-root';
         rootEl.setAttribute('data-widget-id', this.id);
@@ -464,14 +465,14 @@ const embedStateFieldWriting: StateField<DecorationSet> = StateField.define<Deco
     update(prevEmbeds: DecorationSet, transaction: Transaction): DecorationSet {
         const { plugin } = getGlobals();
 
-        const activeView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-        const activeEditor = activeView?.editor;
-        if (!activeEditor) return prevEmbeds;
-
-        // @ts-expect-error, not typed
-        const cmEditorView = activeEditor.cm as EditorView;
-        const isLivePreview = cmEditorView.state.field(editorLivePreviewField);
+        // Read directly from this editor's transaction state so pop-out windows work
+        // even when the main workspace leaf is active or differs from this EditorView.
+        const isLivePreview = transaction.state.field(editorLivePreviewField, false);
         if (!isLivePreview) return Decoration.none;
+
+        const editorInfo = transaction.state.field(editorInfoField, false);
+        const mdFile = editorInfo?.file ?? plugin.app.workspace.getActiveViewOfType(MarkdownView)?.file ?? null;
+        if (!mdFile) return prevEmbeds;
 
         const firstRun = prevEmbeds.size === 0;
 
@@ -511,7 +512,6 @@ const embedStateFieldWriting: StateField<DecorationSet> = StateField.define<Deco
             : { enter: iterateCallback };
 
         function iterateCallback(syntaxNodeRef: SyntaxNodeRef): boolean | void {
-            const mdFile = activeView?.file;
             if (!mdFile) return true;
 
             const { embedLinkInfo, alterFlow } = detectMarkdownEmbedLinkWriting(mdFile, syntaxNodeRef, transaction);
@@ -592,12 +592,13 @@ const embedStateFieldWriting: StateField<DecorationSet> = StateField.define<Deco
 // Helper function to update widget highlight states when selection changes
 function updateWidgetHighlightsWriting(transaction: Transaction, decorations: DecorationSet) {
     const { plugin } = getGlobals();
-    const activeView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-    const activeEditor = activeView?.editor;
+    const editorInfo = transaction.state.field(editorInfoField, false);
+    const activeEditor = editorInfo?.editor ?? plugin.app.workspace.getActiveViewOfType(MarkdownView)?.editor;
     if (!activeEditor) return;
 
     // @ts-expect-error, not typed
-    const view = activeEditor.cm as EditorView;
+    const view = activeEditor.cm as EditorView | undefined;
+    if (!view) return;
     
     // Build a map of widget positions and their highlight states
     const widgetHighlightStates = new Map<string, boolean>();
@@ -667,14 +668,17 @@ export function writingEmbedExtension(): Extension {
 // If viewportFrom is provided, only rebuilds embeds at or below that position
 export function refreshWritingEmbedsNow(
 	viewportFrom?: number,
-	options?: { forceRebuild?: boolean },
+	options?: { forceRebuild?: boolean; cmView?: EditorView },
 ): void {
-    const { plugin } = getGlobals();
-    const activeView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-    const editor = activeView?.editor;
-    if (!editor) return;
-    // @ts-expect-error not typed by Obsidian
-    const cmView = editor.cm as EditorView | undefined;
+    let cmView = options?.cmView;
+    if (!cmView) {
+        const { plugin } = getGlobals();
+        const activeView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+        const editor = activeView?.editor;
+        if (!editor) return;
+        // @ts-expect-error not typed by Obsidian
+        cmView = editor.cm as EditorView | undefined;
+    }
     if (!cmView) return;
 
 	const payload: number | InkEmbedRefreshRequest | undefined = options?.forceRebuild

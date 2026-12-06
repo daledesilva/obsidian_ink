@@ -1,4 +1,4 @@
-import { MarkdownPostProcessorContext, MarkdownView, normalizePath } from 'obsidian';
+import { MarkdownPostProcessorContext, MarkdownView, normalizePath, WorkspaceLeaf } from 'obsidian';
 import InkPlugin from 'src/main';
 import {
 	findReadingModeInkEmbedCandidates,
@@ -7,6 +7,7 @@ import {
 	INK_READING_PROCESSED_ATTR,
 	ReadingModeInkEmbedCandidate,
 } from 'src/logic/utils/detect-reading-mode-ink-embed';
+import { createDetachedDiv, isHtmlElement } from 'src/logic/utils/dom-cross-window';
 import { InkEmbedKind } from 'src/logic/utils/embed';
 import { EmbedSettings } from 'src/types/embed-settings';
 import { InkReadingEmbedHost, refreshReadingModeEmbedDimensionsInRoot } from './ink-reading-embed-host';
@@ -47,24 +48,38 @@ export function registerReadingModeInkEmbeds(plugin: InkPlugin) {
 	// onunload clears React content but leaves host shells — remount when preview is shown again.
 	// When returning to Live Preview, rebuild CM embed widgets (they only refresh on down-scroll otherwise).
 	let refreshScheduled = false;
-	const scheduleReadingModeOrLivePreviewEmbedRefresh = () => {
+	let pendingLeaf: WorkspaceLeaf | null = null;
+	// Track each leaf's last seen mode so we only force-rebuild Live Preview widgets
+	// when actually returning from Reading mode (not on every leaf/layout event, which
+	// otherwise tears down freshly mounted or active embeds).
+	const lastModeByLeafId = new Map<string, string>();
+	const scheduleReadingModeOrLivePreviewEmbedRefresh = (leaf?: WorkspaceLeaf | null) => {
+		if (leaf) pendingLeaf = leaf;
 		// Coalesce LP↔RM layout storms into one microtask remount/refresh.
 		if (refreshScheduled) return;
 		refreshScheduled = true;
 		queueMicrotask(() => {
 			refreshScheduled = false;
-			const markdownView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+			const leafView = pendingLeaf?.view;
+			pendingLeaf = null;
+			const markdownView = (leafView instanceof MarkdownView ? leafView : null)
+				?? plugin.app.workspace.getActiveViewOfType(MarkdownView);
 			if (!markdownView) return;
 
-			if (markdownView.getMode() === 'preview') {
-				remountStaleReadingEmbedHostsInActivePreview(plugin);
-			} else {
-				refreshLivePreviewEmbedsWhenReady(plugin);
+			const leafId = markdownView.leaf?.id ?? '';
+			const currentMode = markdownView.getMode();
+			const previousMode = leafId ? lastModeByLeafId.get(leafId) : undefined;
+			if (leafId) lastModeByLeafId.set(leafId, currentMode);
+
+			if (currentMode === 'preview') {
+				remountStaleReadingEmbedHostsInView(plugin, markdownView);
+			} else if (previousMode === 'preview') {
+				refreshLivePreviewEmbedsWhenReady(plugin, markdownView);
 			}
 		});
 	};
-	plugin.registerEvent(plugin.app.workspace.on('layout-change', scheduleReadingModeOrLivePreviewEmbedRefresh));
-	plugin.registerEvent(plugin.app.workspace.on('active-leaf-change', scheduleReadingModeOrLivePreviewEmbedRefresh));
+	plugin.registerEvent(plugin.app.workspace.on('layout-change', () => scheduleReadingModeOrLivePreviewEmbedRefresh()));
+	plugin.registerEvent(plugin.app.workspace.on('active-leaf-change', (leaf) => scheduleReadingModeOrLivePreviewEmbedRefresh(leaf)));
 }
 
 function processReadingModeInkEmbedsInRoot(
@@ -93,7 +108,7 @@ function processReadingModeInkEmbedsInRoot(
 			continue;
 		}
 
-		const hostEl = createDiv();
+		const hostEl = createDetachedDiv(rootEl.ownerDocument);
 		hostEl.setAttribute(INK_READING_PROCESSED_ATTR, 'true');
 		hostEl.classList.add('ddc_ink_reading-embed-host');
 		stampReadingEmbedHostMetadata(hostEl, candidate, context.sourcePath);
@@ -124,19 +139,19 @@ function processReadingModeInkEmbedsInRoot(
 	});
 }
 
-function remountStaleReadingEmbedHostsInActivePreview(plugin: InkPlugin) {
-	const markdownView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-	if (!markdownView || markdownView.getMode() !== 'preview') return;
+function remountStaleReadingEmbedHostsInView(plugin: InkPlugin, markdownView: MarkdownView) {
+	if (markdownView.getMode() !== 'preview') return;
 
 	const sourcePath = markdownView.file?.path;
 	if (!sourcePath) return;
 
 	const previewEl = markdownView.containerEl.querySelector('.markdown-reading-view');
-	if (!(previewEl instanceof HTMLElement)) return;
+	if (!isHtmlElement(previewEl)) return;
 
 	remountStaleReadingEmbedHostsInRoot(plugin, previewEl, sourcePath);
 	// Reading pane may have been display:none while in LP — re-measure fluid layouts.
-	window.requestAnimationFrame(() => {
+	const previewWin = previewEl.ownerDocument.defaultView ?? window;
+	previewWin.requestAnimationFrame(() => {
 		refreshReadingModeEmbedDimensionsInRoot(previewEl);
 	});
 }
@@ -232,7 +247,7 @@ function replaceInkEmbedRangeWithHost(
 	editLinkEl: HTMLElement,
 	hostEl: HTMLElement,
 ) {
-	const range = activeDocument.createRange();
+	const range = embedMarkerEl.ownerDocument.createRange();
 	range.setStartBefore(embedMarkerEl);
 	range.setEndAfter(editLinkEl);
 	range.deleteContents();

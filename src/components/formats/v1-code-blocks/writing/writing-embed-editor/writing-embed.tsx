@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { TldrawWritingEditorWrapper_v1 } from "../tldraw-writing-editor/tldraw-writing-editor";
 import InkPlugin from "src/main";
 import { InkFileData_v1 } from "src/components/formats/v1-code-blocks/types/file-data";
-import { embedShouldActivateImmediately } from "src/logic/utils/storage";
+import { embedShouldActivateImmediately, hasActivateNextEmbedPending } from "src/logic/utils/storage";
 // import { MigrationModal } from "src/components/dom-components/modals/migration-modal/migration-modal";
 import { verbose } from "src/logic/utils/universal-dev-logging";
 import { TFile } from "obsidian";
@@ -59,13 +59,15 @@ export function WritingEmbed_v1 (props: {
 	
 	// On first mount
 	React.useEffect( () => {
-		//console.log('EMBED mounted')
-		if(embedShouldActivateImmediately()) {
-			// dispatch({ type: 'global-session/setActiveEmbedId', payload: embedId })
-			window.setTimeout( () => {
+		if (!hasActivateNextEmbedPending()) return;
+		const timerId = window.setTimeout( () => {
+			if (embedShouldActivateImmediately()) {
 				switchToEditMode();
-			},200);	// TODO: Why is there a delay?
-		}
+			}
+		}, 200);
+		return () => {
+			window.clearTimeout(timerId);
+		};
 	}, [])
 
 	// Whenever switching between readonly and edit mode

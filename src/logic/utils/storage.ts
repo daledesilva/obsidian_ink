@@ -43,6 +43,11 @@ export const activateNextEmbed = () => {
     saveLocally(ACTIVATE_NEXT_EMBED_STORAGE_SUFFIX, true);
 }
 
+/** Non-destructive check so a widget that unmounts before its timer fires does not drop the flag. */
+export const hasActivateNextEmbedPending = (): boolean => {
+    return fetchLocally(ACTIVATE_NEXT_EMBED_STORAGE_SUFFIX) === true;
+}
+
 /** Reads and clears activateNextEmbed; returns whether the new embed should auto-unlock. */
 export const embedShouldActivateImmediately = () => {
     const result = fetchLocally(ACTIVATE_NEXT_EMBED_STORAGE_SUFFIX);

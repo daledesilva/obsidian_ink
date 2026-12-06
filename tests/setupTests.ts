@@ -221,6 +221,7 @@ jest.mock('src/stores/global-store', () => ({
 // Avoid auto-activating embeds by default; stub local device-settings storage reads
 jest.mock('src/logic/utils/storage', () => ({
   __esModule: true,
+  hasActivateNextEmbedPending: () => false,
   embedShouldActivateImmediately: () => false,
   fetchLocally: () => null,
   saveLocally: () => {},

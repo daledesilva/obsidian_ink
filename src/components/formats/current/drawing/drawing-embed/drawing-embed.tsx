@@ -3,7 +3,7 @@ import * as React from "react";
 import { useRef } from "react";
 import { InkFileData } from "src/components/formats/current/types/file-data";
 import { isInkCanvasFile } from "src/components/formats/current/utils/ink-file-storage-engine";
-import { embedShouldActivateImmediately } from "src/logic/utils/storage";
+import { embedShouldActivateImmediately, hasActivateNextEmbedPending } from "src/logic/utils/storage";
 import { getBooxConnectionEnabled } from "src/logic/device-settings/device-settings";
 import { useBooxConnectionEnabled } from "src/logic/device-settings/use-boox-connection-enabled";
 import { getFullPageWidth } from "src/logic/utils/getFullPageWidth";
@@ -213,18 +213,22 @@ export function DrawingEmbed (props: DrawingEmbed_Props) {
 		}
 	}
 
-	// On first mount
+	// On first mount: consume the flag inside the timer so an early forceRebuild does not drop it.
 	React.useEffect( () => {
-		if(embedShouldActivateImmediately() && props.embedId) {
-			window.setTimeout( () => {
-				void switchToEditMode();
-			},200);
+		let activateTimerId: number | undefined;
+		if (props.embedId && hasActivateNextEmbedPending()) {
+			activateTimerId = window.setTimeout( () => {
+				if (embedShouldActivateImmediately()) {
+					void switchToEditMode();
+				}
+			}, 200);
 		}
 		
 		window.addEventListener('resize', handleResize);
 		handleResize();
 
         return () => {
+			if (activateTimerId !== undefined) window.clearTimeout(activateTimerId);
 			window.removeEventListener('resize', handleResize);
 		}
 	}, [])

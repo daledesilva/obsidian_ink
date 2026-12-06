@@ -5,6 +5,7 @@ import classNames from 'classnames';
 import { DrawingEmbedPreview } from 'src/components/formats/current/drawing/drawing-embed-preview/drawing-embed-preview';
 import { WritingEmbedPreview } from 'src/components/formats/current/writing/writing-embed-preview/writing-embed-preview';
 import { INK_READING_ACTIVE_ATTR, INK_READING_MOUNTING_ATTR } from 'src/logic/utils/detect-reading-mode-ink-embed';
+import { isHtmlElement } from 'src/logic/utils/dom-cross-window';
 import { applyReadingModeAncestorStyling, InkEmbedKind } from 'src/logic/utils/embed';
 import { getFullPageWidth } from 'src/logic/utils/getFullPageWidth';
 import { DRAWING_INITIAL_WIDTH } from 'src/constants';
@@ -143,7 +144,7 @@ export class InkReadingEmbedHost extends MarkdownRenderChild {
 		// reflow writing height without a separate window resize listener.
 		const pageEl = resizeContainerEl.closest('.markdown-preview-view')
 			?? resizeContainerEl.closest('.markdown-reading-view');
-		if (pageEl instanceof HTMLElement && pageEl !== resizeContainerEl) {
+		if (isHtmlElement(pageEl) && pageEl !== resizeContainerEl) {
 			this.resizeObserver.observe(pageEl);
 		}
 	}
@@ -208,7 +209,7 @@ const InkReadingEmbedContent: React.FC<InkReadingEmbedContentProps> = (props) =>
 		if (!embedEl) return;
 
 		const readingHostEl = embedEl.closest('.ddc_ink_reading-embed-host');
-		if (readingHostEl instanceof HTMLElement) {
+		if (isHtmlElement(readingHostEl)) {
 			readingHostEl.classList.toggle('ddc_ink_drawing-text-layout', drawingShowsTranscript);
 		}
 

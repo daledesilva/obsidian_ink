@@ -28,6 +28,12 @@
     }
 }
 
+// Immediately release clicks while Obsidian fades a dismissed notice out.
+.ddc_ink_notice--hiding,
+.ddc_ink_notice--hiding * {
+    pointer-events: none !important;
+}
+
 .ddc_ink_notice {
     text-align: left !important;
     display: flex;

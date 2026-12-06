@@ -3,10 +3,12 @@ import { Editor } from 'obsidian';
 import { activateNextEmbed, recordRecentFileSelection } from 'src/logic/utils/storage';
 import { buildWritingEmbed } from "src/components/formats/current/utils/build-embeds";
 import { createNewWritingFile } from './create-new-writing-file';
+import { requireActiveVaultNote } from './require-vault-note';
 import { readWritingFileAspectRatio } from 'src/logic/utils/writing-embed-aspect-ratio';
 
 export const insertNewWritingFile = async (plugin: InkPlugin, editor: Editor) => {
-    const activeFile = plugin.app.workspace.getActiveFile();
+    const activeFile = requireActiveVaultNote(plugin);
+    if (!activeFile) return;
     const fileRef = await createNewWritingFile(plugin, activeFile);
     recordRecentFileSelection("inkWriting", fileRef.path);
     const aspectRatio = await readWritingFileAspectRatio(plugin, fileRef);

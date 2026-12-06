@@ -199,11 +199,13 @@ function appendAlmostUsefulCreateAccountLink(
  * DOM cards, not an SVG: the settings body clips overflow, so a drawing wider than the pane is cut off.
  */
 function insertHandwritingTranscriptionPrivacyDisclosure(contentEl: HTMLElement): void {
-	new Setting(contentEl)
+	const setting = new Setting(contentEl)
 		.setClass('ddc_ink_setting')
 		.setClass('ddc_ink_almostuseful-processing-data-setting')
-		.setName('How your data flows')
-		.setDesc(handwritingTranscriptionProcessingDataSettingDesc());
+		.setName('How your data flows');
+	// Populate setting.descEl directly so elements stay owned by the Settings window's
+	// document without tripping Setting.setDesc's cross-realm instanceof DocumentFragment check.
+	populateHandwritingTranscriptionPrivacyDisclosure(setting.descEl);
 }
 
 interface AlmostUsefulProcessingFlowTooltipSession {
@@ -303,9 +305,8 @@ function appendAlmostUsefulProcessingFlowHop(props: AlmostUsefulProcessingFlowHo
 }
 
 /** Round-trip diagram of a handwriting SVG, plus the retention line. */
-function handwritingTranscriptionProcessingDataSettingDesc(): DocumentFragment {
-	const frag = createFragment();
-	const descEl = createDiv();
+function populateHandwritingTranscriptionPrivacyDisclosure(descHostEl: HTMLElement): void {
+	const descEl = descHostEl.createDiv();
 	const routeEl = descEl.createEl('ol', { cls: 'ddc_ink_almostuseful-processing-flow' });
 
 	appendAlmostUsefulProcessingFlowHop({
@@ -341,9 +342,6 @@ function handwritingTranscriptionProcessingDataSettingDesc(): DocumentFragment {
 
 	const retentionEl = descEl.createSpan({ cls: 'ddc_ink_almostuseful-processing-data-retention' });
 	retentionEl.setText('Almost Useful does not store the SVG or transcript on its servers after processing.');
-
-	frag.appendChild(descEl);
-	return frag;
 }
 
 /** Device-local transcription queue card; hidden when the queue is empty. */
@@ -644,7 +642,12 @@ async function loadUsageInto(
 	usageChartsResizeObserver = null;
 	destroyCreditPoolChartTooltips();
 
-	const refreshButtonEl = createEl('button');
+	const targetWin = hostEl.ownerDocument.defaultView as (Window & {
+		createEl?: typeof createEl;
+	}) | null;
+	const refreshButtonEl = typeof targetWin?.createEl === 'function'
+		? targetWin.createEl('button')
+		: createEl('button');
 	refreshButtonEl.type = 'button';
 	refreshButtonEl.className = 'clickable-icon ddc_ink_almostuseful-refresh';
 	refreshButtonEl.setAttribute('aria-label', 'Refresh credit usage');

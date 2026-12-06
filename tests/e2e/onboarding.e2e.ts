@@ -36,23 +36,44 @@ describe("Onboarding", function () {
 
     const clickNoticeButton = async (
       selector: string,
+      expectedLabel?: string,
       timeout = 5000
     ) => {
-      const el = await $(selector);
-      await el.waitForExist({ timeout });
-      await browser.execute((sel) => {
-        const btn = document.querySelector(sel);
-        if (btn instanceof HTMLElement) btn.click();
-      }, selector);
+      await browser.waitUntil(
+        async () =>
+          browser.execute((sel, label) => {
+            const notices = [...document.querySelectorAll(".ddc_ink_notice:not(.ddc_ink_notice--hiding)")];
+            return notices.some((notice) => {
+              if (notice.classList.contains("is-paging-out")) return false;
+              const btn = notice.querySelector(sel);
+              if (!(btn instanceof HTMLElement)) return false;
+              if (label && btn.textContent?.trim() !== label) return false;
+              return true;
+            });
+          }, selector, expectedLabel ?? null),
+        { timeout, interval: 50 },
+      );
+      await browser.execute((sel, label) => {
+        const notices = [...document.querySelectorAll(".ddc_ink_notice:not(.ddc_ink_notice--hiding)")];
+        for (const notice of notices) {
+          const btn = notice.querySelector(sel);
+          if (btn instanceof HTMLElement && (!label || btn.textContent?.trim() === label)) {
+            btn.click();
+            return;
+          }
+        }
+      }, selector, expectedLabel ?? null);
+      // Let paged-notice fade transition finish before looking for the next page's CTA.
+      await browser.pause(350);
     };
 
     // Footer Continue only. The account page also has a Link account primary in the body.
-    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn", 15000);
-    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn");
-    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn");
-    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn");
-    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn");
-    await clickNoticeButton(".ddc_ink_notice .ddc_ink_tertiary-btn");
+    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn", "Read now", 15000);
+    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn", "Continue");
+    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn", "Continue");
+    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn", "Continue");
+    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_primary-btn", "Continue");
+    await clickNoticeButton(".ddc_ink_notice-cta-bar .ddc_ink_tertiary-btn", "Dismiss");
 
     const { welcomeTipRead, lastVersionTipRead, expectedVersion } =
       await browser.executeObsidian(({ app }) => {

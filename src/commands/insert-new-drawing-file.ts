@@ -3,12 +3,14 @@ import { Editor } from "obsidian";
 import { activateNextEmbed, recordRecentFileSelection } from "src/logic/utils/storage";
 import { buildDrawingEmbed } from "src/components/formats/current/utils/build-embeds";
 import { createNewDrawingFile } from "./create-new-drawing-file";
+import { requireActiveVaultNote } from "./require-vault-note";
 
 //////////
 //////////
 
 export const insertNewDrawingFile = async (plugin: InkPlugin, editor: Editor) => {
-    const activeFile = plugin.app.workspace.getActiveFile();
+    const activeFile = requireActiveVaultNote(plugin);
+    if (!activeFile) return;
     const fileRef = await createNewDrawingFile(plugin, activeFile);
     recordRecentFileSelection("inkDrawing", fileRef.path);
     const embedStr = buildDrawingEmbed(fileRef.path, { writingAlignedViewBox: true });

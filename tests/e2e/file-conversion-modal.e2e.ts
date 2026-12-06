@@ -519,7 +519,7 @@ describe('FileConversionModal', function () {
 			await waitForModalButton('Convert', 10000);
 
 			const text = await modalText();
-			expect(text).toContain('These notes embed this file');
+			expect(text).toContain('Embedded in 2 notes');
 			expect(text).not.toContain('other notes');
 
 			await clickModalButton('Cancel');

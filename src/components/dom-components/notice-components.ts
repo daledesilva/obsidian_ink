@@ -22,6 +22,16 @@ export function createNoticeTemplate(noticeNumber?: number, noticeTotal?: number
     };
 }
 
+const activePersistentNotices = new Set<Notice>();
+
+/** Hides any open persistent Ink notices when the plugin unloads so they cannot outlive their plugin instance. */
+export function hideAllPersistentNoticesOnPluginUnload(): void {
+    for (const notice of [...activePersistentNotices]) {
+        notice.hide();
+    }
+    activePersistentNotices.clear();
+}
+
 export function launchPersistentNotice(noticeBody: DocumentFragment) {
     // Stay on the focused window. Moving the card to the main workspace window makes a click
     // there raise that window and send a separate Settings window to the background.
@@ -29,6 +39,15 @@ export function launchPersistentNotice(noticeBody: DocumentFragment) {
     // Pinned `obsidian` typings still use noticeEl; messageEl is the 1.13 rename.
     notice.noticeEl.classList.add('ddc_ink_notice');
     wireNoticePointerHandling(notice.noticeEl);
+    activePersistentNotices.add(notice);
+    // Obsidian fades notices out asynchronously (~300–500ms). Drop pointer events
+    // immediately on hide() so a dismissed notice cannot intercept clicks beneath it.
+    notice.hide = () => {
+        activePersistentNotices.delete(notice);
+        notice.noticeEl.classList.add('ddc_ink_notice--hiding');
+        outerNoticeShell(notice).classList.add('ddc_ink_notice--hiding');
+        Notice.prototype.hide.call(notice);
+    };
     return notice;
 }
 
@@ -115,7 +134,8 @@ export function launchPagedNotice(): PagedNotice {
 /** The outer Obsidian notice, which is what actually grows and shrinks. */
 function outerNoticeShell(notice: Notice): HTMLElement {
     const shellEl = notice.noticeEl.closest('.notice');
-    if (shellEl instanceof HTMLElement) return shellEl;
+    const htmlElementCtor = shellEl?.ownerDocument?.defaultView?.HTMLElement ?? HTMLElement;
+    if (shellEl instanceof htmlElementCtor) return shellEl;
     return notice.noticeEl;
 }
 

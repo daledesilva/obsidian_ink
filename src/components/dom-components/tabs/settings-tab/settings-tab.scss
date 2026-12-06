@@ -87,28 +87,6 @@
     }
 }
 
-.ddc_ink_section details {
-    overflow: hidden;
-    
-    border-color: rgba(var(--callout-color), var(--callout-border-opacity));
-    border-width: var(--callout-border-width);
-    border-radius: var(--callout-radius);
-    background-color: rgba(var(--callout-color), 0.05);
-    
-    padding-block-start: 0.4em;
-    padding-block-end: 0.4em;
-    padding-inline: 1em;
-
-    --callout-color: 255,255,255;
-    &.warning {
-        --callout-color: var(--callout-warning);
-    }
-
-    summary {
-        font-weight: 600;
-    }
-}
-
 .ddc_ink_section-wrapper {
     margin-bottom: 2em;
     // Shared by the height animation and the closed-corner delay so they finish together.

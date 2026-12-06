@@ -104,7 +104,7 @@ function appendBurndownSvg(
 	const pointCount = series.points.length;
 	const svgHeight = CREDIT_POOL_AXIS_CHART_HEIGHT;
 
-	const svg = createSvg(plotWidth, svgHeight);
+	const svg = createSvg(hostEl.ownerDocument, plotWidth, svgHeight);
 	appendBurndownGridLines(
 		svg,
 		poolPercentCeiling,
@@ -160,7 +160,7 @@ function appendBurndownSvg(
 	});
 
 	if (idealPoints.length > 1) {
-		const polyline = document.createElementNS(SVG_NS, 'polyline');
+		const polyline = svg.ownerDocument.createElementNS(SVG_NS, 'polyline');
 		polyline.setAttribute('class', 'ddc_ink_almostuseful-chart-ideal');
 		polyline.setAttribute('points', idealPoints.join(' '));
 		svg.appendChild(polyline);
@@ -197,7 +197,7 @@ function appendClientUsageSvg(
 	const pointCount = series.points.length;
 	const yAxisMax = clientDailyUsageYAxisMax(dailyStacks, plotHeight);
 	const dateToIndex = new Map(series.points.map((point, index) => [point.date, index] as const));
-	const svg = createSvg(plotWidth, CREDIT_POOL_AXIS_CHART_HEIGHT);
+	const svg = createSvg(hostEl.ownerDocument, plotWidth, CREDIT_POOL_AXIS_CHART_HEIGHT);
 	appendGridLines(svg, yAxisMax, plotLeft, plotTop, plotWidth, plotHeight);
 
 	const tooltipTargets = new Map<SVGElement, CreditPoolChartTooltipTarget>();
@@ -457,9 +457,9 @@ function escapeHtml(value: string): string {
 		.replace(/"/g, '&quot;');
 }
 
-/** Creates the credit-pool SVG canvas. */
-function createSvg(width: number, height: number): SVGSVGElement {
-	const svg = document.createElementNS(SVG_NS, 'svg');
+/** Creates the credit-pool SVG canvas inside the target window's document (pop-out / Settings window safe). */
+function createSvg(ownerDocument: Document, width: number, height: number): SVGSVGElement {
+	const svg = ownerDocument.createElementNS(SVG_NS, 'svg');
 	svg.setAttribute('class', 'ddc_ink_almostuseful-chart');
 	svg.setAttribute('width', String(width));
 	svg.setAttribute('height', String(height));
@@ -483,7 +483,7 @@ function appendBurndownGridLines(
 	for (const value of gridYValues) {
 		if (value <= 0 || value > yAxisMax) continue;
 		const y = creditPoolYForValue(value, yAxisMax, plotTop, plotHeight);
-		const line = document.createElementNS(SVG_NS, 'line');
+		const line = svg.ownerDocument.createElementNS(SVG_NS, 'line');
 		line.setAttribute('class', 'ddc_ink_almostuseful-chart-grid');
 		line.setAttribute('x1', String(plotLeft));
 		line.setAttribute('y1', String(y));
@@ -507,7 +507,7 @@ function appendGridLines(
 	if (yAxisMid > 0 && yAxisMid < yAxisMax) gridYValues.unshift(yAxisMid);
 	for (const value of gridYValues) {
 		const y = creditPoolYForValue(value, yAxisMax, plotTop, plotHeight);
-		const line = document.createElementNS(SVG_NS, 'line');
+		const line = svg.ownerDocument.createElementNS(SVG_NS, 'line');
 		line.setAttribute('class', 'ddc_ink_almostuseful-chart-grid');
 		line.setAttribute('x1', String(plotLeft));
 		line.setAttribute('y1', String(y));
@@ -531,7 +531,7 @@ function appendXAxis(
 		plotWidth,
 		plotBottom,
 	});
-	const axis = document.createElementNS(SVG_NS, 'line');
+	const axis = svg.ownerDocument.createElementNS(SVG_NS, 'line');
 	axis.setAttribute('class', 'ddc_ink_almostuseful-chart-axis');
 	axis.setAttribute('x1', String(plotLeft));
 	axis.setAttribute('y1', String(xAxis.baselineY));
@@ -539,7 +539,7 @@ function appendXAxis(
 	axis.setAttribute('y2', String(xAxis.baselineY));
 	svg.appendChild(axis);
 	for (const tickX of xAxis.tickXs) {
-		const tick = document.createElementNS(SVG_NS, 'line');
+		const tick = svg.ownerDocument.createElementNS(SVG_NS, 'line');
 		tick.setAttribute('class', 'ddc_ink_almostuseful-chart-axis');
 		tick.setAttribute('x1', String(tickX));
 		tick.setAttribute('y1', String(xAxis.baselineY));
@@ -548,7 +548,7 @@ function appendXAxis(
 		svg.appendChild(tick);
 	}
 	for (const label of xAxis.edgeLabels) {
-		const text = document.createElementNS(SVG_NS, 'text');
+		const text = svg.ownerDocument.createElementNS(SVG_NS, 'text');
 		text.setAttribute('class', 'ddc_ink_almostuseful-chart-axis-label');
 		text.setAttribute('x', String(label.x));
 		text.setAttribute('y', String(xAxis.labelY));
@@ -565,7 +565,7 @@ function appendPath(
 	className: string,
 	paintKey: string,
 ): void {
-	const path = document.createElementNS(SVG_NS, 'path');
+	const path = parent.ownerDocument.createElementNS(SVG_NS, 'path');
 	path.setAttribute('d', d);
 	path.setAttribute('class', className);
 	path.setAttribute('data-credit-pool-key', paintKey);
@@ -584,9 +584,9 @@ function appendStackGroup(
 	},
 ): SVGGElement {
 	const clipId = `ddc_ink_almostuseful-stack-clip-${props.dateKey}`;
-	const clipPath = document.createElementNS(SVG_NS, 'clipPath');
+	const clipPath = svg.ownerDocument.createElementNS(SVG_NS, 'clipPath');
 	clipPath.setAttribute('id', clipId);
-	const clipShape = document.createElementNS(SVG_NS, 'path');
+	const clipShape = svg.ownerDocument.createElementNS(SVG_NS, 'path');
 	clipShape.setAttribute(
 		'd',
 		creditPoolTopRoundedBarPath(
@@ -604,7 +604,7 @@ function appendStackGroup(
 	clipPath.appendChild(clipShape);
 	svg.appendChild(clipPath);
 
-	const group = document.createElementNS(SVG_NS, 'g');
+	const group = svg.ownerDocument.createElementNS(SVG_NS, 'g');
 	group.setAttribute('class', 'ddc_ink_almostuseful-chart-stack');
 	group.setAttribute('clip-path', `url(#${clipId})`);
 	svg.appendChild(group);
@@ -620,7 +620,7 @@ export interface AppendHitRectProps {
 
 /** Invisible full-height / per-segment hit target so 2px slivers stay tappable. */
 function appendHitRect(svg: SVGSVGElement, props: AppendHitRectProps): SVGRectElement {
-	const rect = document.createElementNS(SVG_NS, 'rect');
+	const rect = svg.ownerDocument.createElementNS(SVG_NS, 'rect');
 	rect.setAttribute('class', 'ddc_ink_almostuseful-chart-hit');
 	rect.setAttribute('x', String(props.x));
 	rect.setAttribute('y', String(props.y));

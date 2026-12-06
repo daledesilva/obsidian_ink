@@ -67,6 +67,7 @@ import {
 	type PhotoTraceResult,
 } from 'src/logic/photo-trace/trace-from-raster';
 import { createInkFileFromPhotoTrace } from 'src/logic/photo-trace/write-ink-file-from-photo';
+import { requireActiveVaultNote } from './require-vault-note';
 
 ////////
 ////////
@@ -88,6 +89,7 @@ type PhotoQueueNavigation = PhotoStepNav;
  * Command entry: collect one or more photos, then trace them in the chosen order.
  */
 export const insertWritingFromPhoto = (plugin: InkPlugin, editor: Editor): void => {
+	if (!requireActiveVaultNote(plugin)) return;
 	const batch = createPhotoBatch();
 	void runPhotoBatchWizard(plugin, editor, batch);
 };

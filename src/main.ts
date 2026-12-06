@@ -18,6 +18,7 @@ import { registerDrawingView_v1 } from './components/formats/v1-code-blocks/draw
 import { registerDrawingEmbed_v1 } from './components/formats/v1-code-blocks/drawing/widgets/drawing-embed-widget';
 import { insertNewDrawingFile } from './commands/insert-new-drawing-file';
 import { showWelcomeTips_maybe } from './components/dom-components/welcome-notice';
+import { hideAllPersistentNoticesOnPluginUnload } from './components/dom-components/notice-components';
 import { blueskySvgStr, mastodonSvgStr, threadsSvgStr, twitterSvgStr } from './graphics/social-icons/social-icons';
 import { showVersionNotice } from './components/dom-components/version-notices';
 import { atom } from 'jotai';
@@ -326,6 +327,7 @@ export default class InkPlugin extends Plugin {
 			message: 'plugin unloading',
 		});
 		logToVault('Plugin unloaded');
+		hideAllPersistentNoticesOnPluginUnload();
 		releaseInkWorkspaceChromeOnPluginUnload();
 		releaseHighContrastUserInterfaceBodyClassOnPluginUnload();
 		this.unsubscribeHighContrastUserInterfaceBodyClass?.();

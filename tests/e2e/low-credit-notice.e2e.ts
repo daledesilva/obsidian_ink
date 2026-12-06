@@ -124,7 +124,8 @@ async function visibleLowCreditNoticeTexts(): Promise<string[]> {
 		return [...document.querySelectorAll(".ddc_ink_notice")]
 			.filter((noticeEl) => {
 				const element = noticeEl as HTMLElement;
-				return element.offsetParent !== null
+				return !element.classList.contains("ddc_ink_notice--hiding")
+					&& element.offsetParent !== null
 					&& (element.textContent?.includes("AI credits are running low") ?? false);
 			})
 			.map((noticeEl) => noticeEl.textContent ?? "");

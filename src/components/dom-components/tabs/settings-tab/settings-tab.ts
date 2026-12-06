@@ -48,6 +48,11 @@ import {
 import type { HandwritingTranscriptionFileType } from 'src/logic/handwriting-transcription-queue-store';
 import { isInkDevelopmentBuild } from 'src/logic/utils/ink-build-mode';
 import { createCollapsibleSectionContent } from 'src/components/dom-components/tabs/settings-tab/collapsible-section-content';
+import { buildInkSettingDefinitions } from 'src/components/dom-components/tabs/settings-tab/settings-definitions';
+import type {
+	PluginSettingTabWithDefinitions,
+	SettingDefinition,
+} from 'src/components/dom-components/tabs/settings-tab/obsidian-settings-api';
 
 /////////
 /////////
@@ -74,15 +79,61 @@ export function openInkSettingsTab(plugin: InkPlugin): void {
 	setting.openTabById(plugin.manifest.id);
 }
 
-export class MySettingsTab extends PluginSettingTab {
+export class MySettingsTab extends PluginSettingTab implements PluginSettingTabWithDefinitions {
 	plugin: MyPlugin;
 	private unsubscribeDeviceSettings?: () => void;
 	private unsubscribeAlmostUsefulSession?: () => void;
 	private legacyMigrateScanGeneration = 0;
+	private declarativeSubscriptionsActive = false;
 
 	constructor(app: App, plugin: MyPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
+	}
+
+	/**
+	 * Obsidian 1.13+ declarative settings API: exposes every real setting to global Settings Search
+	 * while preserving Ink's custom controls and card styling. Older Obsidian versions fall back to display().
+	 */
+	getSettingDefinitions(): SettingDefinition[] {
+		return buildInkSettingDefinitions(this.plugin, {
+			ensureTabReady: (settingEl) => this.ensureDeclarativeTabReady(settingEl),
+			refreshTab: () => this.refreshDeclarativeTab(),
+			insertGettingStartedCard: (slotEl) => insertGettingStartedSection(slotEl, this.plugin),
+			insertMigrateCard: (slotEl) => {
+				const migrateWrapper = insertMigrateSection(slotEl, this.plugin, () => {
+					void this.refreshLegacyMigrateSectionVisibility(migrateWrapper);
+				});
+				void this.refreshLegacyMigrateSectionVisibility(migrateWrapper);
+			},
+			insertPluginDevelopmentCard: (slotEl) => insertPluginDevelopmentSection(slotEl),
+			buildStrokeInputDesc: (editorKind) => strokeInputTreatAsSettingDesc(editorKind),
+			buildAutoTranscribeDesc: (fileType) => autoTranscribeOnCloseSettingDesc(fileType),
+		});
+	}
+
+	private ensureDeclarativeTabReady(settingEl: HTMLElement): void {
+		this.containerEl.addClass('ddc_ink_settings');
+		settingEl.closest('.vertical-tab-content')?.classList.add('ddc_ink_settings');
+		if (this.declarativeSubscriptionsActive) return;
+		this.declarativeSubscriptionsActive = true;
+		this.unsubscribeAlmostUsefulSession?.();
+		this.unsubscribeAlmostUsefulSession = subscribeAlmostUsefulSessionChanged(() => {
+			this.refreshDeclarativeTab();
+		});
+		this.unsubscribeDeviceSettings?.();
+		this.unsubscribeDeviceSettings = subscribeDeviceSettingsChanged(() => {
+			this.refreshDeclarativeTab();
+		});
+	}
+
+	private refreshDeclarativeTab(): void {
+		const tab = this as PluginSettingTabWithDefinitions;
+		if (typeof tab.update === 'function') {
+			tab.update();
+			return;
+		}
+		this.renderSettingsTab();
 	}
 
 	display(): void {
@@ -206,6 +257,7 @@ export class MySettingsTab extends PluginSettingTab {
 
 	hide(): void {
 		this.legacyMigrateScanGeneration++;
+		this.declarativeSubscriptionsActive = false;
 		stopAlmostUsefulAccountSectionDevicePolling();
 		destroyAlmostUsefulProcessingFlowTooltips();
 		this.unsubscribeDeviceSettings?.();

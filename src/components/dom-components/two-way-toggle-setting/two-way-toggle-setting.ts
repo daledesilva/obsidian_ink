@@ -17,9 +17,9 @@ export class TwoWayToggleSetting<T extends string = string> {
 	private endValue?: T;
 	private onChangeHandler?: (value: T) => void | Promise<void>;
 
-	constructor(containerEl: HTMLElement) {
+	constructor(containerEl: HTMLElement, existingSetting?: Setting) {
 		this.containerEl = containerEl;
-		this.setting = new Setting(containerEl)
+		this.setting = (existingSetting ?? new Setting(containerEl))
 			.setClass('ddc_ink_setting')
 			.setClass('ddc_ink_two-way-toggle-setting');
 

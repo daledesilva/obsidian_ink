@@ -1,5 +1,11 @@
 import { browser, expect } from "@wdio/globals";
+import { obsidianPage } from "wdio-obsidian-service";
 import { dismissBlockingPopups } from "./helpers/dismiss-popups";
+import {
+	closeInkSettingsWindow,
+	openInkSettingsWindow,
+	type OpenSettingsSession,
+} from "./helpers/open-ink-settings";
 
 ////////
 // Helpers
@@ -12,28 +18,16 @@ async function waitForPluginReady() {
 	);
 }
 
+let activeSettingsSession: OpenSettingsSession | null = null;
+
 async function openInkSettingsTab() {
-	await browser.executeObsidianCommand("app:open-settings");
-	await browser.pause(500);
-
-	const modal = await browser.$(".modal-container");
-	await modal.waitForExist({ timeout: 5000 });
-
-	await browser.execute(() => {
-		const navItems = document.querySelectorAll(".vertical-tab-nav-item");
-		for (const item of navItems) {
-			if (item.textContent?.trim().toLowerCase() === "ink") {
-				(item as HTMLElement).click();
-				break;
-			}
-		}
-	});
-	await browser.pause(500);
+	activeSettingsSession = await openInkSettingsWindow();
 }
 
 async function closeSettings() {
-	await browser.keys(["Escape"]);
-	await browser.pause(300);
+	if (!activeSettingsSession) return;
+	await closeInkSettingsWindow(activeSettingsSession);
+	activeSettingsSession = null;
 }
 
 async function setWritingLineHeight(value: number) {
@@ -58,16 +52,41 @@ describe("Ink Settings", function () {
   });
 
   it("can open settings and Ink plugin is loaded", async function () {
-    await browser.executeObsidianCommand("app:open-settings");
+    const session = await openInkSettingsWindow();
 
-    const modal = await $(".modal-container");
-    await modal.waitForExist({ timeout: 5000 });
-    await expect(modal).toExist();
+    const inkSettingsRoot = await $(".ddc_ink_settings");
+    await expect(inkSettingsRoot).toExist();
+
+    await closeInkSettingsWindow(session);
 
     const pluginLoaded = await browser.executeObsidian(({ app }) => {
       return !!app.plugins.plugins["ink"];
     });
     expect(pluginLoaded).toBe(true);
+  });
+
+  it("exposes Ink settings in Obsidian global Settings search", async function () {
+    const session = await openInkSettingsWindow();
+
+    const searchInput = await browser.$(
+      "input[type='search'], .settings-search-input, .search-input-container input",
+    );
+    const hasSearch = await searchInput.isExisting();
+    let sidebarText = "";
+    if (hasSearch) {
+      await searchInput.click();
+      await searchInput.setValue("Boox");
+      await browser.pause(500);
+      sidebarText = await browser.execute(() => {
+        return document.querySelector(".vertical-tab-header")?.textContent ?? "";
+      });
+    }
+
+    await closeInkSettingsWindow(session);
+    // Only assert when running on Obsidian 1.13+ with a Settings search box
+    if (hasSearch) {
+      expect(sidebarText).toContain("Enable Boox companion app");
+    }
   });
 });
 
@@ -150,7 +169,8 @@ describe("Writing Line Height — Settings", function () {
 	it("writingLineHeight setting persists across plugin reload", async function () {
 		await setWritingLineHeight(300);
 
-		await browser.reloadObsidian({ vault: "qa-test-vault" });
+		await obsidianPage.disablePlugin("ink");
+		await obsidianPage.enablePlugin("ink");
 		await waitForPluginReady();
 
 		const persisted = await browser.executeObsidian(({ app }) => {

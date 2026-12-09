@@ -1,4 +1,7 @@
-import { almostUsefulDeviceLabel } from 'src/logic/almostuseful/almostuseful-device';
+import {
+	almostUsefulDeviceLabel,
+	readOrCreateAlmostUsefulDeviceInstall,
+} from 'src/logic/almostuseful/almostuseful-device';
 
 //////////
 //////////
@@ -27,6 +30,18 @@ jest.mock('child_process', () => ({
 	execFileSync: jest.fn(() => {
 		throw new Error('hardware probe unavailable');
 	}),
+}));
+
+const mockStorageMap = new Map<string, string>();
+jest.mock('src/logic/utils/storage', () => ({
+	__esModule: true,
+	fetchLocally: (key: string) => mockStorageMap.get(key) ?? null,
+	saveLocally: (key: string, value: string | boolean) => {
+		mockStorageMap.set(key, String(value));
+	},
+	deleteLocally: (key: string) => {
+		mockStorageMap.delete(key);
+	},
 }));
 
 import { execFileSync } from 'child_process';
@@ -146,5 +161,72 @@ describe('almostUsefulDeviceLabel', () => {
 		});
 
 		expect(await almostUsefulDeviceLabel()).toBe('Android tablet');
+	});
+});
+
+describe('readOrCreateAlmostUsefulDeviceInstall', () => {
+	beforeEach(() => {
+		mockStorageMap.clear();
+		jest.clearAllMocks();
+		platformState.isMacOS = false;
+		platformState.isWin = false;
+		platformState.isLinux = false;
+		platformState.isIosApp = false;
+		platformState.isAndroidApp = false;
+		platformState.isMobileApp = false;
+		platformState.isPhone = false;
+		platformState.isTablet = false;
+		platformState.isDesktop = false;
+		(execFileSync as jest.Mock).mockImplementation(() => {
+			throw new Error('hardware probe unavailable');
+		});
+	});
+
+	it('derives the same deterministic device id on macOS even after localStorage is wiped', async () => {
+		platformState.isMacOS = true;
+		platformState.isDesktop = true;
+		(execFileSync as jest.Mock).mockImplementation((file: string) => {
+			if (String(file).endsWith('ioreg')) {
+				return '      "IOPlatformUUID" = "67F58567-13C0-5FBF-8C7C-2C45E9590DDA"\n';
+			}
+			if (String(file).endsWith('sysctl')) return 'MacBookAir10,1\n';
+			throw new Error('unexpected probe');
+		});
+
+		const first = await readOrCreateAlmostUsefulDeviceInstall();
+		mockStorageMap.clear();
+		const second = await readOrCreateAlmostUsefulDeviceInstall();
+
+		expect(first.deviceId).toBe(second.deviceId);
+		expect(first.deviceId).toMatch(/^[0-9a-f]{64}$/);
+		expect(first.deviceId).not.toContain('67F58567');
+		expect(first.deviceLabel).toBe('MacBook Air');
+	});
+
+	it('derives a deterministic device id on Windows from MachineGuid', async () => {
+		platformState.isWin = true;
+		platformState.isDesktop = true;
+		(execFileSync as jest.Mock).mockImplementation((file: string) => {
+			if (file === 'reg') {
+				return '    MachineGuid    REG_SZ    11111111-2222-3333-4444-555555555555\r\n';
+			}
+			throw new Error('unexpected probe');
+		});
+
+		const first = await readOrCreateAlmostUsefulDeviceInstall();
+		mockStorageMap.clear();
+		const second = await readOrCreateAlmostUsefulDeviceInstall();
+
+		expect(first.deviceId).toBe(second.deviceId);
+		expect(first.deviceId).toMatch(/^[0-9a-f]{64}$/);
+	});
+
+	it('reuses cached id on mobile when desktop hardware probe is unavailable', async () => {
+		platformState.isIosApp = true;
+		platformState.isPhone = true;
+		mockStorageMap.set('almostuseful_device', 'cached-mobile-device-id-1234');
+
+		const install = await readOrCreateAlmostUsefulDeviceInstall();
+		expect(install.deviceId).toBe('cached-mobile-device-id-1234');
 	});
 });

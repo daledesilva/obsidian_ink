@@ -21,46 +21,66 @@ The order may change as a whole (for example, if we decide Yellow should rank ab
 
 ## Conceptual understanding
 
-### What "dominance" means per mode
+### What "dominance" means
 
-Dominance is contrast against the page:
+Dominance is how strongly a stroke stands out from the page, as a person perceives it. Each colour has a fixed **dominance rung**, and every mode's shade is solved to land on that rung:
 
-- **Light mode** — the page is white, so a darker colour is more dominant. Red is the darkest colour and Purple the lightest.
-- **Dark mode** — the page is near-black, so a brighter colour is more dominant. Red is the brightest colour and Purple the dimmest.
-- **Grayscale / e-ink** — each colour becomes a gray. Its gray level follows the same order, with wide steps so pens stay distinguishable without hue.
+| Colour | Rung |
+|---|---|
+| Red | 68 |
+| Blue | 59 |
+| Green | 50 |
+| Yellow | 41 |
+| Purple | 32 |
 
-### Why dark mode can look less rich than light mode
+The rung belongs to the colour, not the mode. That is what makes a colour feel equally dominant in Light, Dark, and Grayscale.
 
-Each hue is only vivid within a certain brightness range, and dark mode flips "dominant" from darkest to brightest. So a colour at either end of the order has to look good both very dark (in one mode) and very bright (in the other).
+Dominance is measured in two steps:
 
-- **Blue** is only vivid when dark, so near the top of the order it turns pastel in dark mode unless the hue leans azure.
-- **Yellow** is only vivid when bright, so a low rank turns it olive in dark mode. The current order keeps it in the middle and leans it amber so it stays richer.
-- **Red, green and purple** stay fairly vivid across a wide brightness range.
+1. **Saturation's effect on brightness.** Saturated colours look brighter than their luminance suggests (the Helmholtz–Kohlrausch effect), most strongly for purple, blue and red and least for yellow. The Fairchild & Pirrotta (1991) correction turns each colour into the gray that would look equally bright.
+2. **Contrast against the page.** That gray is scored against the page with APCA, the contrast model proposed for WCAG 3. It treats dark-on-light and light-on-dark differently, which plain contrast ratios do not.
 
-The current order was chosen with that in mind:
+Grays have no saturation, so for grayscale/e-ink the measure is just APCA contrast.
 
-- **Red** takes the top slot: deep crimson in light mode and bright coral in dark mode both read as rich.
-- **Purple** takes the bottom slot: soft lavender in light mode and saturated violet in dark mode.
-- **Yellow** sits in the middle and leans amber, which stays rich at the dimmer brightness dark mode gives it.
-- **Blue** sits near the top and leans azure in dark mode, which keeps more saturation when bright.
+How each mode reaches the rung:
 
-What's left is a physical limit of sRGB colour, not a tuning bug. On wide-gamut screens (most Macs, iPads and modern phones), dark mode goes further by using Display P3 colour, which allows more saturation at the same brightness.
+- **Light mode** — the page is white, so the colour gets darker to climb the ladder.
+- **Dark mode** — the page is near-black, so the colour gets brighter to climb the ladder.
+- **Grayscale / e-ink** — each colour becomes the gray that sits on its rung.
+
+### Why some colours look muted
+
+A colour is drawn as saturated as possible, then darkened or brightened until it lands on its rung. Saturation itself adds perceived brightness, so a very saturated colour can overshoot. The solver then has to move it far from the page colour, or give saturation back.
+
+- **Purple in dark mode** is the clearest case. Saturated violet looks much brighter than its luminance, so at the bottom rung it would have to be nearly black to stay least dominant. That is unreadable, so the solver keeps it readable by giving up saturation, and it becomes a muted grey-violet.
+- **Yellow** leans amber, which stays richer than olive at the dimmer brightness its rung needs in dark mode.
+- **Red, blue and green** keep most of their saturation in both modes.
+
+Wide-gamut screens (most Macs, iPads and modern phones) get a Display P3 version solved to the same rung, which can hold a little more saturation.
 
 ## Technical details
 
-- The palette lives in `src/pens/pen-color-engine.ts` (`PEN_COLOR_PALETTE`), defined in OKLCH.
-- The order is `PEN_COLOR_IDS` in `src/pens/pen-types.ts`. Tests read this list to check the order.
-- Each colour has separate light and dark lightness values (`lightL`, `darkL`). Chroma is requested high and gamut-mapped to the most vivid in-gamut sRGB colour.
-- Dark mode's coloured steps are kept fairly tight, so hues stay vivid. Dark grayscale/e-ink gray levels come from a separate, widely spaced target (`darkGrayscaleLStar`), so e-ink stays crisp without forcing colours toward pastel.
-- **Wide gamut:** each dark colour also has a Display P3 version (`darkP3Css`) at the same OKLCH lightness and hue, with chroma pushed to the P3 gamut edge. The pen stylesheet applies it inside `@media (color-gamut: p3)`. Other screens keep the sRGB hex. Grayscale rules are more specific, so e-ink is unaffected.
-- `tests/pens/pen-color-engine.test.ts` enforces the shared order across Light, Dark, and Grayscale, plus minimum grayscale spacing and legibility against each page background.
+- **Measure:** `src/pens/pen-dominance.ts` (`perceivedDominance`) applies the Fairchild & Pirrotta H–K correction, then APCA 0.0.98G contrast against the page.
+- **Palette:** `PEN_COLOR_PALETTE` in `src/pens/pen-color-engine.ts` gives each colour a hue per mode, a maximum chroma, and its `dominance` rung. There are no hand-picked lightness values.
+- **Solver:** `resolvePenColor` bisects OKLCH lightness for each mode until the colour hits its rung against `PEN_DOMINANCE_PAGE_HEX` (`#ffffff` light, `#1e1e1e` dark). It starts at maximum chroma and lowers chroma only if plain APCA contrast (without the saturation boost) would drop below `PEN_MIN_PLAIN_CONTRAST`. That floor keeps strokes readable.
+- **Grayscale:** solved the same way, as grays, against the same page colours.
+- **Wide gamut:** the dark Display P3 shade (`darkP3Css`) is solved separately with the P3 gamut and applied inside `@media (color-gamut: p3)`. Grayscale rules are more specific, so e-ink is unaffected.
+- **Cost:** solving all colours takes about 10 ms. It runs once and is cached, and never runs on the drawing path.
+- **Order:** `PEN_COLOR_IDS` in `src/pens/pen-types.ts`.
+- **Calibration sheet:** `npm run pen-calibration` bundles the real solver into `dist/pen-calibration.html` (git-ignored). It shows handwriting-like strokes for each colour in light, dark, wide-gamut dark, and both grayscale pages. Sliders change a colour’s rung, hue, or maximum chroma and re-solve every panel. **Copy values** prints the palette numbers to paste back into `PEN_COLOR_PALETTE`. The sheet does not change the plugin until those numbers are saved in source.
+- **Tests:** `tests/pens/pen-color-engine.test.ts` checks:
+  - the rungs are ordered with steps of at least 8,
+  - every mode lands within 1.5 of each rung,
+  - the order is identical in every mode,
+  - grayscale levels stay more than 5 L* apart,
+  - strokes keep the readability floor.
 
 ## Technical gotchas
 
 1. **Do not "fix" one mode by swapping two colours.** It passes visual review in that mode and silently breaks the meaning of every note in the other modes. The cross-mode order test exists to stop this.
-2. **Raising chroma alone does nothing past the gamut edge.** Most dark-mode colours are already at maximum sRGB chroma for their lightness. Making them richer means changing lightness, hue, or the colour space, not the chroma number.
-3. **P3 must obey the order too.** Adding chroma can shift luminance slightly, so a test checks the P3 dark colours keep the same order and legibility as the sRGB ones.
-4. **Lightness changes ripple.** Moving one dark colour brighter can require moving every colour above it, to keep the order and the spacing tests passing.
+2. **Tune rungs, hues, or maximum chroma, never shades.** The shades are outputs of the solver. Editing a hex directly would be overwritten and would break the rung tests.
+3. **The model is an average.** H–K strength varies between people, screens and stroke widths, and the Fairchild & Pirrotta correction is known to run strong for very saturated colours. If a colour still feels off on real strokes, adjust its rung or hue and keep the change the same for every mode.
+4. **Raising maximum chroma past the gamut edge does nothing.** Gamut mapping caps it at the most vivid colour the screen can show.
 
 ## See also
 

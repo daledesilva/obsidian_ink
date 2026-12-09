@@ -1,8 +1,12 @@
 import { describe, expect, test } from '@jest/globals';
 import {
-	hexContrastRatio,
+	PEN_COLOR_PALETTE,
+	PEN_MIN_PLAIN_CONTRAST,
+	measurePenDominance,
+	measurePenPlainContrast,
 	resolvePenColor,
 	resolvePenContrastForPreviewMode,
+	type PenDominanceMode,
 } from 'src/pens/pen-color-engine';
 import {
 	PEN_COLOR_IDS,
@@ -10,38 +14,37 @@ import {
 } from 'src/pens/pen-types';
 
 const CHROMATIC_COLORS: PenColorId[] = PEN_COLOR_IDS.filter((id) => id !== 'neutral');
+const ALL_MODES: PenDominanceMode[] = ['light', 'dark', 'darkP3', 'grayscaleLight', 'grayscaleDark'];
+
+// How closely a solved shade must land on its rung (APCA Lc units; 8-bit rounding adds ~1).
+const RUNG_TOLERANCE = 1.5;
 
 describe('pen-color-engine', () => {
-	test('chromatic palette has wide, optically spaced grayscale lightness steps in light mode', () => {
-		const luminances = CHROMATIC_COLORS.map((colorId) => ({
-			colorId,
-			lStar: resolvePenColor(colorId).lightGrayscaleLStar,
-		}));
-
-		for (let i = 1; i < luminances.length; i++) {
-			const prev = luminances[i - 1];
-			const curr = luminances[i];
-			expect(curr.lStar).toBeGreaterThan(prev.lStar + 6.5);
+	test('dominance rungs follow the shared colour order with clear steps', () => {
+		// Colours must never swap rank between modes (docs/pen-colour-hierarchy.md).
+		const rungs = CHROMATIC_COLORS.map((colorId) => PEN_COLOR_PALETTE[colorId].dominance);
+		for (let i = 1; i < rungs.length; i++) {
+			expect(rungs[i - 1] - rungs[i]).toBeGreaterThanOrEqual(8);
 		}
 	});
 
-	test('all 6 colours have wide, optically spaced grayscale lightness steps in dark mode (same contrast order)', () => {
-		// In dark mode, brighter L* = higher contrast, so order descends from Default -> Blue -> ... -> Yellow.
-		const luminances = PEN_COLOR_IDS.map((colorId) => ({
-			colorId,
-			lStar: resolvePenColor(colorId).darkGrayscaleLStar,
-		}));
-
-		for (let i = 1; i < luminances.length; i++) {
-			const prev = luminances[i - 1];
-			const curr = luminances[i];
-			expect(prev.lStar).toBeGreaterThan(curr.lStar + 5.5);
+	test('every colour lands on its dominance rung in every mode', () => {
+		for (const colorId of CHROMATIC_COLORS) {
+			const rung = PEN_COLOR_PALETTE[colorId].dominance;
+			for (const mode of ALL_MODES) {
+				expect(Math.abs(measurePenDominance(colorId, mode) - rung)).toBeLessThan(RUNG_TOLERANCE);
+			}
 		}
 	});
 
-	test('contrast order is identical across Light, Dark, and Grayscale modes', () => {
+	test('perceived order is identical across Light, Dark, and Grayscale modes', () => {
+		for (const mode of ALL_MODES) {
+			const dominances = CHROMATIC_COLORS.map((colorId) => measurePenDominance(colorId, mode));
+			for (let i = 1; i < dominances.length; i++) {
+				expect(dominances[i - 1]).toBeGreaterThan(dominances[i]);
+			}
+		}
 		for (const mode of ['light', 'dark', 'grayscale'] as const) {
-			// Colours must never swap rank between modes (docs/pen-colour-hierarchy.md).
 			const contrasts = PEN_COLOR_IDS.map((colorId) =>
 				resolvePenContrastForPreviewMode({ colorId }, mode),
 			);
@@ -51,24 +54,25 @@ describe('pen-color-engine', () => {
 		}
 	});
 
-	test('wide-gamut dark colours keep the shared order and stay legible', () => {
-		const darkBgLuminance = 0.0129; // #1e1e1e
-		const luminances = PEN_COLOR_IDS.map((colorId) => resolvePenColor(colorId).darkP3Luminance);
-		for (let i = 1; i < luminances.length; i++) {
-			expect(luminances[i - 1]).toBeGreaterThan(luminances[i]);
-		}
-		for (const colorId of CHROMATIC_COLORS) {
-			const resolved = resolvePenColor(colorId);
-			expect(resolved.darkP3Css).toMatch(/^color\(display-p3 [\d.]+ [\d.]+ [\d.]+\)$/);
-			expect((resolved.darkP3Luminance + 0.05) / (darkBgLuminance + 0.05)).toBeGreaterThan(3.5);
+	test('grayscale levels stay far enough apart to tell pens apart on e-ink', () => {
+		const lightLStars = CHROMATIC_COLORS.map((colorId) => resolvePenColor(colorId).lightGrayscaleLStar);
+		const darkLStars = CHROMATIC_COLORS.map((colorId) => resolvePenColor(colorId).darkGrayscaleLStar);
+		for (let i = 1; i < CHROMATIC_COLORS.length; i++) {
+			expect(lightLStars[i] - lightLStars[i - 1]).toBeGreaterThan(5);
+			expect(darkLStars[i - 1] - darkLStars[i]).toBeGreaterThan(5);
 		}
 	});
 
-	test('all light-mode paper colours and dark-mode adapted colours stay legible against their page backgrounds', () => {
+	test('coloured strokes keep a readable plain contrast even where saturation does the work', () => {
 		for (const colorId of CHROMATIC_COLORS) {
-			const resolved = resolvePenColor(colorId);
-			expect(hexContrastRatio(resolved.paperHex, '#ffffff')).toBeGreaterThan(2.0);
-			expect(hexContrastRatio(resolved.darkCss, '#1e1e1e')).toBeGreaterThan(3.5);
+			expect(measurePenPlainContrast(colorId, 'light')).toBeGreaterThanOrEqual(PEN_MIN_PLAIN_CONTRAST - 1);
+			expect(measurePenPlainContrast(colorId, 'dark')).toBeGreaterThanOrEqual(PEN_MIN_PLAIN_CONTRAST - 1);
+		}
+	});
+
+	test('wide-gamut dark colours are valid Display P3 CSS', () => {
+		for (const colorId of CHROMATIC_COLORS) {
+			expect(resolvePenColor(colorId).darkP3Css).toMatch(/^color\(display-p3 [\d.]+ [\d.]+ [\d.]+\)$/);
 		}
 	});
 

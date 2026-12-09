@@ -23,6 +23,7 @@
 		"beta-release": "sh ./scripts/beta-release.sh",
 		"public-release": "sh ./scripts/public-release.sh",
 		"download-test-plugins": "bash scripts/download-test-plugins.sh",
+		"pen-calibration": "node scripts/build-pen-calibration-sheet.mjs",
 		"capture:android-webview-console": "node scripts/capture-obsidian-android-webview-console.mjs --session-ts $(date +%Y%m%d-%H%M%S)"
 	},
 	"keywords": [],

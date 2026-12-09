@@ -28,7 +28,7 @@ Thickness stays between 1.5 and 14, in steps of 0.5.
 
 ### Colour is a rank, not a free hex
 
-Each pen stores a colour id (`neutral`, `red`, `blue`, `green`, `yellow`, or `purple`), not a one-off hex. The same id has a light shade, a dark shade, and grayscale shades, and those shades keep one dominance order in every mode. See [Pen colour hierarchy](pen-colour-hierarchy.md).
+Each pen stores a colour id (`neutral`, `red`, `blue`, `green`, `yellow`, or `purple`), not a one-off hex. Each colour has one dominance rung. The plugin solves the light, dark, wide-gamut, and grayscale shades so they land on that rung. See [Pen colour hierarchy](pen-colour-hierarchy.md).
 
 ### What the file keeps
 

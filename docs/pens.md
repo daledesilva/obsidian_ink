@@ -24,6 +24,8 @@ Heading 1 is the thickest. Heading 2 is next. Bold is thicker than Body and thin
 
 You can add pens, edit them, and delete them, including the defaults. The plus control opens a pen manager. You can start from a preset (Body, Bold, headings, Comment, Quote, Correction, and others) or define the name, mark, colour, and thickness yourself.
 
+The manager lists every pen with three stroke samples side by side: Light, Dark, and Grayscale. The samples sit on their page colours and touch, so you can compare rank without switching a theme. The closed icon field shows a centred hyphen when the pen has no icon. The dropdown still labels that choice "None".
+
 Thickness stays between 1.5 and 14, in steps of 0.5.
 
 ### Colour is a rank, not a free hex

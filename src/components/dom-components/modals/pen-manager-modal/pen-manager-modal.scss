@@ -1,6 +1,6 @@
 .ddc_ink_pen-modal-shell {
-	width: min(760px, 92vw);
-	max-width: 760px;
+	width: min(900px, 94vw);
+	max-width: 900px;
 }
 
 .ddc_ink_pen-modal {
@@ -11,7 +11,7 @@
 
 .ddc_ink_pen-editor-columns {
 	display: grid;
-	grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+	grid-template-columns: minmax(360px, 400px) minmax(0, 1fr);
 	gap: 18px;
 	align-items: stretch;
 
@@ -34,109 +34,100 @@
 	min-width: 0;
 }
 
+// Row layout shared by the column header and each pen row: handle, name, then Light / Dark / Grayscale.
+$preview-columns: 16px minmax(0, 1fr) repeat(3, 72px);
+$preview-gap: 6px;
+$preview-row-padding-x: 8px;
+
 .ddc_ink_pen-preview-header {
-	display: flex;
-	align-items: center;
-	justify-content: flex-start;
+	display: grid;
+	grid-template-columns: $preview-columns;
+	gap: $preview-gap;
+	// Block border (1px) + row padding, so labels sit over their stroke cells.
+	padding: 0 calc(#{$preview-row-padding-x} + 1px);
 }
 
-.ddc_ink_pen-preview-mode-toggle {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	padding: 0;
-	background: transparent;
-	border: none;
-}
-
-.ddc_ink_pen-preview-mode-btn {
-	height: 24px;
-	padding: 0 8px;
-	border-radius: var(--radius-s);
-	border: 1px solid transparent;
-	background: transparent !important;
-	color: var(--text-muted);
+.ddc_ink_pen-preview-header-label {
 	font-size: var(--font-ui-smaller);
-	font-weight: var(--font-medium);
-	cursor: pointer;
-	box-shadow: none !important;
+	color: var(--text-muted);
+	text-align: center;
 
-	&:hover {
-		color: var(--text-normal);
-	}
-
-	&.is-active {
-		color: var(--text-normal);
-		border-color: var(--background-modifier-border-hover);
-		font-weight: var(--font-semibold);
+	&:first-child {
+		grid-column: 3;
 	}
 }
 
 .ddc_ink_pen-preview-block {
-	flex: 1;
+	// Sized to its rows (not stretched), so the stroke columns reach the top and bottom edges.
+	flex: 0 0 auto;
 	display: flex;
 	flex-direction: column;
-	justify-content: center;
-	gap: 6px;
-	padding: 10px 8px;
+	justify-content: flex-start;
+	// Rows touch and the block has no padding, so each mode's cells form one seamless column
+	// running edge to edge. Clipping keeps the square column ends inside the rounded border.
+	gap: 0;
+	padding: 0;
+	overflow: hidden;
 	border-radius: var(--radius-m);
 	border: 1px solid var(--background-modifier-border);
-
-	&--light {
-		background-color: #ffffff;
-		--ddc-ink-preview-text: #222222;
-		--ddc-ink-preview-handle: #888888;
-		--ddc-ink-preview-selected-border: #3b6fd8;
-		--ddc-ink-preview-hover-border: #d1d5db;
-	}
-
-	&--dark {
-		background-color: #1e1e1e;
-		--ddc-ink-preview-text: #dadada;
-		--ddc-ink-preview-handle: #777777;
-		--ddc-ink-preview-selected-border: #76a9fa;
-		--ddc-ink-preview-hover-border: #3f3f46;
-	}
-
-	&--grayscale {
-		background-color: #f4f4f4;
-		--ddc-ink-preview-text: #222222;
-		--ddc-ink-preview-handle: #666666;
-		--ddc-ink-preview-selected-border: #222222;
-		--ddc-ink-preview-hover-border: #b5b5b5;
-	}
 }
 
 .ddc_ink_pen-preview-row {
 	display: grid;
-	grid-template-columns: 16px minmax(0, 1fr) 74px;
+	grid-template-columns: $preview-columns;
 	align-items: center;
-	gap: 8px;
+	gap: $preview-gap;
 	width: 100%;
 	min-height: 36px;
 	min-width: 0;
-	padding: 6px 8px;
+	padding: 0 $preview-row-padding-x;
 	margin: 0;
-	border: 1px solid transparent;
+	// Side-only inset lines, not a border: they take no space and leave the stroke columns
+	// seamless between rows.
+	border: none;
+	--ddc-ink-preview-row-edge: transparent;
+	box-shadow:
+		inset 1px 0 0 var(--ddc-ink-preview-row-edge),
+		inset -1px 0 0 var(--ddc-ink-preview-row-edge);
 	border-radius: var(--radius-m);
 	background: transparent;
-	color: var(--ddc-ink-preview-text);
+	color: var(--text-normal);
 	line-height: 1.2;
 	text-align: left;
 	cursor: pointer;
 	user-select: none;
 
 	&:hover {
-		border-color: var(--ddc-ink-preview-hover-border);
+		--ddc-ink-preview-row-edge: var(--background-modifier-border-hover);
 	}
 
 	&.is-current,
 	&.is-current:hover {
-		border-color: var(--ddc-ink-preview-selected-border);
+		--ddc-ink-preview-row-edge: var(--interactive-accent);
 	}
 
 	&--ghost {
 		opacity: 0.45;
+	}
+}
+
+// Each stroke cell shows the page colour of its mode, matching the solver's page colours.
+.ddc_ink_pen-preview-cell {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	align-self: stretch;
+
+	&--light {
+		background-color: #ffffff;
+	}
+
+	&--dark {
+		background-color: #1e1e1e;
+	}
+
+	&--grayscale {
+		background-color: #f4f4f4;
 	}
 }
 
@@ -146,7 +137,7 @@
 	justify-content: center;
 	width: 16px;
 	height: 20px;
-	color: var(--ddc-ink-preview-handle);
+	color: var(--text-faint);
 	cursor: grab;
 	flex-shrink: 0;
 
@@ -171,7 +162,7 @@
 	font-size: var(--font-ui-small);
 	font-weight: var(--font-medium);
 	line-height: 1.2;
-	color: var(--ddc-ink-preview-text);
+	color: var(--text-normal);
 	min-width: 0;
 	max-width: 100%;
 	overflow: hidden;
@@ -184,8 +175,8 @@
 }
 
 .ddc_ink_pen-preview-squiggle {
-	width: 68px;
-	height: 24px;
+	width: 56px;
+	height: 22px;
 	align-self: center;
 	justify-self: center;
 	display: block;
@@ -215,6 +206,8 @@
 	align-items: start;
 }
 
+$combo-chevron-width: 28px;
+
 .ddc_ink_pen-combo {
 	position: relative;
 	display: flex;
@@ -231,9 +224,17 @@
 }
 
 .ddc_ink_pen-combo-leading {
-	display: inline-flex;
+	// Centred over the input (not beside it), so the chosen icon sits in the middle of the
+	// field while clicks still reach the input for typing text instead.
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: $combo-chevron-width;
+	display: flex;
 	align-items: center;
-	padding-left: 8px;
+	justify-content: center;
+	pointer-events: none;
 	color: var(--text-normal);
 
 	svg {
@@ -254,6 +255,7 @@
 
 .ddc_ink_pen-display-input {
 	font-weight: var(--font-semibold);
+	text-align: center;
 }
 
 .ddc_ink_pen-combo-chevron {
@@ -261,7 +263,7 @@
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	width: 28px;
+	width: $combo-chevron-width;
 	height: auto;
 	padding: 0;
 	border: none;

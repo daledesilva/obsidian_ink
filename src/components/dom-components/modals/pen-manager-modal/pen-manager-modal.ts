@@ -49,7 +49,8 @@ const HORIZONTAL_SQUIGGLE_PATH = 'M 7 12 C 14 6, 22 18, 32 12 C 42 6, 50 18, 57 
 const DEFAULT_NEW_PEN_NAME = 'Pen';
 const DEFAULT_NEW_PEN_DISPLAY = 'P';
 
-const PREVIEW_MODE_OPTIONS: ReadonlyArray<{ mode: PenPreviewThemeMode; label: string }> = [
+// Every pen is previewed on all three page types at once, so no mode switching is needed.
+const PREVIEW_MODE_COLUMNS: ReadonlyArray<{ mode: PenPreviewThemeMode; label: string }> = [
 	{ mode: 'light', label: 'Light' },
 	{ mode: 'dark', label: 'Dark' },
 	{ mode: 'grayscale', label: 'Grayscale' },
@@ -150,13 +151,6 @@ function createComboInput(parentEl: HTMLElement, config: ComboInputConfig): { in
 	return { inputEl };
 }
 
-function detectInitialPreviewMode(): PenPreviewThemeMode {
-	if (typeof document === 'undefined' || !document.body) return 'light';
-	if (document.body.classList.contains('ddc_ink_style-for-grayscale-screen')) return 'grayscale';
-	if (document.body.classList.contains('theme-dark')) return 'dark';
-	return 'light';
-}
-
 function thicknessToPreviewStrokeWidth(size: number): number {
 	return Math.max(1.8, Math.min(10, size * 0.78));
 }
@@ -236,7 +230,6 @@ function resolvePreviewStrokeColor(colorId: PenColorId, mode: PenPreviewThemeMod
 export class PenManagerModal extends Modal {
 	private readonly plugin: InkPlugin;
 	private readonly options: PenManagerModalOptions;
-	private previewMode: PenPreviewThemeMode;
 	private selectedPenId: string;
 	private pendingSaveTimerId: number | null = null;
 	private pendingPatch: Partial<Pick<InkPenDefinition, 'display' | 'name' | 'colorId' | 'size'>> | null = null;
@@ -247,7 +240,6 @@ export class PenManagerModal extends Modal {
 		super(plugin.app);
 		this.plugin = plugin;
 		this.options = options;
-		this.previewMode = detectInitialPreviewMode();
 
 		const existingPens = getInkPens();
 		const editTarget = options.editPenId
@@ -305,34 +297,17 @@ export class PenManagerModal extends Modal {
 
 		// Left column: user-ordered, drag-reorderable pen preview list + Add new pen button
 		const previewColumnEl = columnsEl.createDiv({ cls: 'ddc_ink_pen-preview-column' });
-		const previewHeaderEl = previewColumnEl.createDiv({ cls: 'ddc_ink_pen-preview-header' });
-
-		const modeToggleEl = previewHeaderEl.createDiv({
-			cls: 'ddc_ink_pen-preview-mode-toggle',
-			attr: { role: 'group', 'aria-label': 'Preview theme mode' },
+		const previewHeaderEl = previewColumnEl.createDiv({
+			cls: 'ddc_ink_pen-preview-header',
+			attr: { 'aria-hidden': 'true' },
 		});
-		for (const option of PREVIEW_MODE_OPTIONS) {
-			const isActive = this.previewMode === option.mode;
-			const modeBtn = modeToggleEl.createEl('button', {
-				cls: `ddc_ink_pen-preview-mode-btn${isActive ? ' is-active' : ''}`,
-				text: option.label,
-				attr: {
-					type: 'button',
-					'aria-pressed': String(isActive),
-				},
-			});
-			modeBtn.addEventListener('click', () => {
-				if (this.previewMode === option.mode) return;
-				this.previewMode = option.mode;
-				this.render();
-			});
+		for (const column of PREVIEW_MODE_COLUMNS) {
+			previewHeaderEl.createSpan({ cls: 'ddc_ink_pen-preview-header-label', text: column.label });
 		}
 
-		const previewBlockEl = previewColumnEl.createDiv({
-			cls: `ddc_ink_pen-preview-block ddc_ink_pen-preview-block--${this.previewMode}`,
-		});
+		const previewBlockEl = previewColumnEl.createDiv({ cls: 'ddc_ink_pen-preview-block' });
 
-		let currentPreviewPathEl: SVGPathElement | null = null;
+		const currentPreviewPathEls: SVGPathElement[] = [];
 		let currentPreviewNameEl: HTMLElement | null = null;
 
 		for (const pen of pens) {
@@ -358,16 +333,21 @@ export class PenManagerModal extends Modal {
 				text: pen.name,
 			});
 
-			const strokeColor = resolvePreviewStrokeColor(pen.colorId, this.previewMode);
-			const svgEl = renderHorizontalSquiggleSvg(
-				rowEl,
-				strokeColor,
-				pen.size,
-				'ddc_ink_pen-preview-squiggle',
-			);
+			for (const column of PREVIEW_MODE_COLUMNS) {
+				const cellEl = rowEl.createSpan({
+					cls: `ddc_ink_pen-preview-cell ddc_ink_pen-preview-cell--${column.mode}`,
+				});
+				const svgEl = renderHorizontalSquiggleSvg(
+					cellEl,
+					resolvePreviewStrokeColor(pen.colorId, column.mode),
+					pen.size,
+					'ddc_ink_pen-preview-squiggle',
+				);
+				const pathEl = svgEl.querySelector('path');
+				if (isCurrent && pathEl) currentPreviewPathEls.push(pathEl);
+			}
 
 			if (isCurrent) {
-				currentPreviewPathEl = svgEl.querySelector('path');
 				currentPreviewNameEl = nameEl;
 			}
 
@@ -423,7 +403,8 @@ export class PenManagerModal extends Modal {
 		iconHeaderEl.createSpan({ cls: 'ddc_ink_pen-field-label', text: 'Icon' });
 		const iconCombo = createComboInput(iconFieldEl, {
 			value: activeDisplayIconId ? '' : selectedPen.display,
-			placeholder: activeDisplayIconId ? '' : 'None',
+			// A hyphen fits the narrow field; the dropdown still labels this option "None".
+			placeholder: activeDisplayIconId ? '' : '-',
 			ariaLabel: 'Icon',
 			maxLength: PEN_DISPLAY_MAX_LENGTH,
 			grid: true,
@@ -549,11 +530,8 @@ export class PenManagerModal extends Modal {
 			// Update preview in place so dragging the range slider never loses pointer capture.
 			const nextSize = clampInkPenSize(Number.parseFloat(sliderEl.value));
 			thicknessValueEl.setText(`${nextSize}`);
-			if (currentPreviewPathEl) {
-				currentPreviewPathEl.setAttribute(
-					'stroke-width',
-					thicknessToPreviewStrokeWidth(nextSize).toFixed(2),
-				);
+			for (const pathEl of currentPreviewPathEls) {
+				pathEl.setAttribute('stroke-width', thicknessToPreviewStrokeWidth(nextSize).toFixed(2));
 			}
 			this.updateSelectedPenLive({ size: nextSize }, false);
 		});

@@ -10,6 +10,7 @@ import { isInkCanvasFile } from 'src/components/formats/current/utils/ink-file-s
 import { DRAW_LONG_DELAY_MS, DRAW_SHORT_DELAY_MS } from 'src/constants';
 import { PrimaryMenuBar } from 'src/components/jsx-components/primary-menu-bar/primary-menu-bar';
 import { InkCanvasDrawingMenu } from 'src/components/jsx-components/drawing-menu/ink-canvas-drawing-menu';
+import { PenSelectorBar } from 'src/components/jsx-components/pen-selector-bar/pen-selector-bar';
 import ExtendedDrawingMenu from 'src/components/jsx-components/extended-drawing-menu/extended-drawing-menu';
 import { type MenuOption } from 'src/components/jsx-components/overflow-menu/overflow-menu';
 import { SecondaryMenuBar } from 'src/components/jsx-components/secondary-menu-bar/secondary-menu-bar';
@@ -788,11 +789,18 @@ export function DrawingEditor(props: DrawingEditorProps) {
 		});
 	}
 
-	function getBooxStrokeSizeCssPx(editor: InkCanvasEditor): number {
+	function getBooxStrokeSizeCssPx(editor: InkCanvasEditor, overrideSize?: number): number {
 		const BOOX_STROKE_SIZE_SCALE = 2;
-		const style = editor.getStrokeStyle();
+		const size = overrideSize ?? editor.getStrokeStyle().size;
 		const zoom = editor.getCamera().zoom;
-		return style.size * zoom * BOOX_STROKE_SIZE_SCALE;
+		return size * zoom * BOOX_STROKE_SIZE_SCALE;
+	}
+
+	function handleBooxPenChanged(penSize: number) {
+		if (!getBooxConnectionEnabled() || !websocketConnectedRef.current) return;
+		const editor = editorRef.current;
+		if (!editor) return;
+		getGlobals().plugin.booxConnection.sendUpdateTool('draw', getBooxStrokeSizeCssPx(editor, penSize));
 	}
 
 	function handleBooxActivateTool(activatedTool: 'draw' | 'erase' | 'select') {
@@ -936,7 +944,16 @@ export function DrawingEditor(props: DrawingEditorProps) {
 				}
 			/>
 
-			<PrimaryMenuBar>
+			<PrimaryMenuBar
+				secondaryRow={
+					<PenSelectorBar
+						getEditor={getEditor}
+						onActivateDrawTool={() => handleBooxActivateTool('draw')}
+						onPenChanged={(pen) => handleBooxPenChanged(pen.size)}
+						plugin={getGlobals().plugin}
+					/>
+				}
+			>
 				<InkCanvasDrawingMenu
 					getEditor={getEditor}
 					onStoreChange={handleStoreChange}

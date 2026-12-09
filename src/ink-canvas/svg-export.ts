@@ -5,7 +5,9 @@ import {
 	INK_SVG_WRITING_LINE_CLASS,
 } from 'src/default-content-colours';
 import { INK_CANVAS_FORMAT_VERSION, WRITING_LINE_HEIGHT, WRITING_MIN_PAGE_HEIGHT } from 'src/constants';
-import type { InkStroke, InkCanvasSnapshot } from './types';
+import { resolvePenPaperColorHex } from 'src/pens/pen-color-engine';
+import { buildInkStrokeSvgClassName } from 'src/pens/pen-store';
+import type { InkStroke, InkStrokeStyle, InkCanvasSnapshot } from './types';
 import { getRenderedStrokeData } from './rendered-stroke-cache';
 ///////////////////////////
 ///////////////////////////
@@ -67,8 +69,30 @@ export function renderWritingStrokesToSvg(
 }
 
 
-export function buildStrokePathMarkup(d: string, offsetX: number, offsetY: number): string {
-	const pathAttrs = `d="${d}" fill="${DEFAULT_CONTENT_COLOUR_PRIMARY_STROKE}" class="${INK_SVG_STROKE_PATH_CLASS}"`;
+function resolveStrokeExportFillColor(style?: InkStrokeStyle): string {
+	if (!style) return DEFAULT_CONTENT_COLOUR_PRIMARY_STROKE;
+	if (style.penColorId) {
+		return resolvePenPaperColorHex({
+			colorId: style.penColorId,
+		});
+	}
+	if (style.penId && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(style.color.trim())) {
+		return style.color.trim();
+	}
+	return DEFAULT_CONTENT_COLOUR_PRIMARY_STROKE;
+}
+
+export function buildStrokePathMarkup(
+	d: string,
+	offsetX: number,
+	offsetY: number,
+	style?: InkStrokeStyle,
+): string {
+	const fill = escapeXmlAttr(resolveStrokeExportFillColor(style));
+	const className = style && (style.penId || style.penColorId)
+		? escapeXmlAttr(buildInkStrokeSvgClassName(style))
+		: INK_SVG_STROKE_PATH_CLASS;
+	const pathAttrs = `d="${d}" fill="${fill}" class="${className}"`;
 	const hasOffset = offsetX !== 0 || offsetY !== 0;
 	if (hasOffset) {
 		return `<g transform="translate(${offsetX},${offsetY})"><path ${pathAttrs} /></g>\n`;
@@ -103,6 +127,12 @@ function escapeXmlText(str: string): string {
 		.replace(/>/g, '&gt;');
 }
 
+function escapeXmlAttr(str: string): string {
+	return escapeXmlText(str)
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&apos;');
+}
+
 function renderStrokePathsAndBounds(strokes: InkStroke[]): {
 	pathsMarkup: string;
 	bounds: StrokeBounds;
@@ -130,7 +160,7 @@ function renderStrokePathsAndBounds(strokes: InkStroke[]): {
 		if (strokeMinY < minY) minY = strokeMinY;
 		if (strokeMaxX > maxX) maxX = strokeMaxX;
 		if (strokeMaxY > maxY) maxY = strokeMaxY;
-		pathsMarkup += buildStrokePathMarkup(rendered.pathD, stroke.offset.x, stroke.offset.y);
+		pathsMarkup += buildStrokePathMarkup(rendered.pathD, stroke.offset.x, stroke.offset.y, stroke.style);
 	}
 
 	return {

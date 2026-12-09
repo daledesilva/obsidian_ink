@@ -9,14 +9,18 @@
 // the React preview hosts below, which use Obsidian's exact text colour instead.
 .theme-dark .markdown-preview-view {
 	img:is([alt="InkWriting"], [alt="InkDrawing"]) {
-		filter: invert(1);
+		filter: invert(1) hue-rotate(180deg);
 	}
 }
 
 .ddc_ink_writing-embed-preview,
 .ddc_ink_drawing-embed-preview {
-	// !important beats baked fill="#000000" presentation attributes in saved SVGs.
-	path { fill: var(--text-normal) !important; }
+	// !important beats baked fill="#..." presentation attributes in saved SVGs.
+	// Pen-specific rules in the dynamic pen stylesheet override --ink-stroke-fill per pen ID.
+	path {
+		--ink-stroke-fill: var(--text-normal);
+		fill: var(--ink-stroke-fill) !important;
+	}
 }
 
 .ddc_ink_drawing-embed-preview {

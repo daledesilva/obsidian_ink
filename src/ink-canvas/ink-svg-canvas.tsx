@@ -64,6 +64,12 @@ import type { EraseToolContext } from './tools/erase-tool';
 import type { SelectToolContext } from './tools/select-tool';
 import { InkAdaptiveGrid, INK_GRID_GRAYSCALE_SCREEN_ZOOM_FADE_SCALE } from './ink-adaptive-grid';
 import { getRenderedStrokeData } from './rendered-stroke-cache';
+import {
+	buildInkStrokeStylePartialForPen,
+	buildInkStrokeSvgClassName,
+	getActiveInkPen,
+	useActiveInkPen,
+} from 'src/pens/pen-store';
 
 type LastCanvasPointerState = {
 	clientX: number;
@@ -185,8 +191,25 @@ export function InkSvgCanvas(props: InkSvgCanvasProps): React.JSX.Element {
 
 	const undoManagerRef = useRef(new UndoManager());
 
+	const activeInkPen = useActiveInkPen();
 	const [tool, setTool] = useState<InkTool>('draw');
-	const [strokeStyle, setStrokeStyle] = useState<InkStrokeStyle>({ ...DEFAULT_STROKE_STYLE });
+	const [strokeStyle, setStrokeStyle] = useState<InkStrokeStyle>(() => ({
+		...DEFAULT_STROKE_STYLE,
+		...buildInkStrokeStylePartialForPen(getActiveInkPen()),
+	}));
+
+	useEffect(() => {
+		const nextPartial = buildInkStrokeStylePartialForPen(activeInkPen);
+		setStrokeStyle((prev) => ({
+			...prev,
+			...nextPartial,
+		}));
+	}, [
+		activeInkPen.id,
+		activeInkPen.name,
+		activeInkPen.colorId,
+		activeInkPen.size,
+	]);
 	const [camera, setCameraState] = useState<CameraState>({ x: 0, y: 0, zoom: 1 });
 	const [gridEnabled, setGridEnabledState] = useState(
 		props.initialSnapshot?.gridEnabled ?? (writingMode ? false : DEFAULT_SETTINGS.drawingGridEnabledByDefault),
@@ -1617,6 +1640,7 @@ export function InkSvgCanvas(props: InkSvgCanvasProps): React.JSX.Element {
 					{/* Live stroke (in-progress, drawn imperatively) */}
 					<path
 						ref={liveStrokeRef}
+						className={buildInkStrokeSvgClassName(strokeStyle)}
 						fill={strokeStyle.color}
 						pointerEvents="none"
 					/>
@@ -1674,6 +1698,13 @@ const StrokePath = memo(function StrokePath(props: StrokePathProps): React.JSX.E
 	}
 
 	const hasOffset = stroke.offset.x !== 0 || stroke.offset.y !== 0;
+	const hasPenMetadata = Boolean(stroke.style.penId || stroke.style.penColorId);
+	const pathClassName = hasPenMetadata
+		? (isSelected ? `${buildInkStrokeSvgClassName(stroke.style)} ink-stroke--selected` : buildInkStrokeSvgClassName(stroke.style))
+		: (isSelected ? 'ink-stroke--selected' : undefined);
+	const pathFill = hasPenMetadata
+		? stroke.style.color
+		: inkStrokeFillWithSelectionTint(stroke.style.color, isSelected);
 
 	return (
 		<g
@@ -1684,10 +1715,10 @@ const StrokePath = memo(function StrokePath(props: StrokePathProps): React.JSX.E
 			transform={hasOffset ? `translate(${stroke.offset.x}, ${stroke.offset.y})` : undefined}
 		>
 			<path
-				className={isSelected ? 'ink-stroke--selected' : undefined}
+				className={pathClassName}
 				data-stroke-id={stroke.id}
 				d={d}
-				fill={inkStrokeFillWithSelectionTint(stroke.style.color, isSelected)}
+				fill={pathFill}
 			/>
 		</g>
 	);

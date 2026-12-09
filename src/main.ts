@@ -49,6 +49,8 @@ import {
 	serializeUnknownError,
 } from 'src/logic/utils/cursor-debug-ingest';
 import { setDominantHand } from 'src/stores/dominant-hand-store';
+import { getInkPens, syncInkPensFromSettings } from 'src/pens/pen-store';
+import { applyInkPenStylesheet, removeInkPenStylesheet } from 'src/pens/pen-stylesheet';
 import {
 	getBooxConnectionEnabled,
 	migrateBooxConnectionFromVaultToDevice,
@@ -169,6 +171,12 @@ export default class InkPlugin extends Plugin {
 				this.unsubscribeHighContrastUserInterfaceBodyClass = subscribeDeviceSettingsChanged(() => {
 					applyHighContrastUserInterfaceBodyClass();
 				});
+				this.registerEvent(this.app.workspace.on('window-open', (_workspaceWindow, openedWindow) => {
+					applyInkPenStylesheet(getInkPens(), openedWindow.document);
+				}));
+				this.registerEvent(this.app.workspace.on('window-close', (_workspaceWindow, closedWindow) => {
+					removeInkPenStylesheet(closedWindow.document);
+				}));
 			});
 
 			await runInkOnloadStep('booxConnection', () => {
@@ -328,6 +336,7 @@ export default class InkPlugin extends Plugin {
 		logToVault('Plugin unloaded');
 		releaseInkWorkspaceChromeOnPluginUnload();
 		releaseHighContrastUserInterfaceBodyClassOnPluginUnload();
+		removeInkPenStylesheet();
 		this.unsubscribeHighContrastUserInterfaceBodyClass?.();
 		this.unsubscribeHighContrastUserInterfaceBodyClass = undefined;
 		shutdownHandwritingTranscriptionQueue();
@@ -346,6 +355,9 @@ export default class InkPlugin extends Plugin {
 			await this.saveSettings();
 		}
 		setDominantHand(this.settings.dominantHand);
+		const syncedPens = syncInkPensFromSettings(this.settings.pens, this.settings.activePenId);
+		this.settings.pens = syncedPens.pens;
+		this.settings.activePenId = syncedPens.activePenId;
 	}
 
 	/** Removes vault-synced Boox keys after they have been migrated to device storage. */
@@ -370,6 +382,9 @@ export default class InkPlugin extends Plugin {
 	async resetSettings() {
 		this.settings = structuredClone(DEFAULT_SETTINGS);
 		setDominantHand(this.settings.dominantHand);
+		const syncedPens = syncInkPensFromSettings(this.settings.pens, this.settings.activePenId);
+		this.settings.pens = syncedPens.pens;
+		this.settings.activePenId = syncedPens.activePenId;
 		resetBooxConnectionToDefault();
 		resetFingerDrawingToDefault();
 		resetExperimentalDeviceSettingsToDefault();

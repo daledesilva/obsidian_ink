@@ -21,11 +21,21 @@
 // Writing guides use currentColor (ink-writing-guide-lines.scss); match locked embed text colour.
 .ink-svg-canvas {
 	color: var(--text-normal);
+
+	// Strokes authored with pen metadata resolve their live themed colour through --ink-stroke-fill.
+	path.ink-type-stroke {
+		--ink-stroke-fill: var(--text-normal);
+		fill: var(--ink-stroke-fill);
+	}
 }
 
 // Select tool: accent tint is mostly in fill color-mix; saturation nudges hue toward feature colour.
 .ink-svg-canvas .ink-stroke--selected {
 	filter: saturate(1.35);
+}
+
+.ink-svg-canvas path.ink-type-stroke.ink-stroke--selected {
+	fill: color-mix(in srgb, var(--interactive-accent) 60%, var(--ink-stroke-fill)) !important;
 }
 
 .ink-svg-canvas [data-stroke-group].ink-stroke--pending-erase {

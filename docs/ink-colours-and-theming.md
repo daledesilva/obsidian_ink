@@ -12,11 +12,11 @@ Ink splits the problem in two: **colours baked into the saved file**, and **colo
 
 ### Saved file colours
 
-When Ink saves an SVG, pen strokes are written as **black** (`#000000`). Writing guide lines are written as **medium gray** (`#888888`).
+When Ink saves an SVG, each stroke gets a **light-mode paper colour** baked into the path fill. Strokes drawn with a pen use that pen’s light-mode hex. Older strokes with no pen metadata stay **black** (`#000000`). Writing guide lines stay **medium gray** (`#888888`).
 
-Those values are fixed in the file on purpose. Black ink on a white page is what you expect on paper. The file stays readable even if Obsidian is not installed.
+Those fills are the colour you see if you open the file outside Obsidian or print it. Inside Obsidian, theme CSS replaces them.
 
-The SVG also carries small class names on strokes and lines so the app knows which shapes are pen ink and which are guide lines.
+The SVG also carries class names on strokes and lines. Pen strokes keep `ink-type-stroke ink-color-primary`, plus a palette class (`ink-pen-color-red` and so on) and a stable pen class (`ink-pen-heading-1`). The stroke record in the file metadata also stores the pen’s id and the name it had when the stroke was drawn. See [Pens](pens.md).
 
 ### Display colours
 
@@ -28,7 +28,7 @@ That themed display path is shared across:
 - **SVG file picker** thumbnails
 - **Obsidian’s native SVG leaf** when you open an ink `.svg` attachment directly (before switching into Ink’s custom writing/drawing editor)
 
-- **Pen strokes** use `--text-normal` — the same colour as body text in the current theme.
+- **Pen strokes** use `--ink-stroke-fill`. Body and other neutral pens follow `--text-normal`. Coloured pens use the light, dark, or grayscale shade for that palette colour. On wide-gamut screens, dark mode can use a Display P3 shade. See [Pen colour hierarchy](pen-colour-hierarchy.md).
 - **Writing guide lines** use `currentColor` at **30% opacity** and **1 CSS-px** width (`ink-writing-guide-lines.scss`) — same in the live editor and locked previews. See [Ink writing guide lines](ink-writing-guide-lines.md).
 - **Optional writing background and drawing frame** use other theme surface colours when those settings are on.
 
@@ -37,7 +37,7 @@ When you toggle light or dark mode, those variables change. The preview updates 
 ```mermaid
 flowchart LR
     Save["Save to vault"]
-    Baked["File: black strokes, gray lines"]
+    Baked["File: paper-colour strokes, gray lines"]
     Show["Show in Obsidian"]
     Inline["Inline SVG in DOM"]
     Theme["CSS reads theme variables"]
@@ -54,7 +54,7 @@ flowchart LR
 | Baked colours | Inside the `.svg` file on disk | Print, export, fallback outside Obsidian |
 | Theme colours | Ink preview CSS while viewing in Obsidian | Match light/dark and editor appearance |
 
-The file on disk stays black and gray. The preview overrides those for display only.
+The file on disk keeps the paper colours and gray guide lines. The preview overrides those fills for display only.
 
 ## Flows
 
@@ -62,7 +62,7 @@ The file on disk stays black and gray. The preview overrides those for display o
 
 1. You draw or write in the editor.
 2. Ink exports paths and lines into the SVG.
-3. Strokes get black fill and the stroke class.
+3. Strokes get their light-mode paper fill, the stroke class, and any pen classes.
 4. Guide lines get gray stroke and the line class.
 5. The file is written to your vault.
 
@@ -70,7 +70,7 @@ The file on disk stays black and gray. The preview overrides those for display o
 
 1. Ink loads the SVG with `vault.read` and passes **raw markup** into the embed preview (see [Embed preview SVG loading](embed-preview-svg-loading.md)) — not an `app://` resource URL and not a data URI.
 2. Theme CSS sets stroke and fill from Obsidian variables.
-3. Guide lines pick up the writing-line colour; pen paths pick up text colour.
+3. Guide lines pick up the writing-line colour. Pen paths pick up `--ink-stroke-fill` from the pen stylesheet.
 4. You change theme → variables change → preview colours change immediately.
 
 ### Opening an ink SVG in Obsidian’s native leaf
@@ -84,7 +84,7 @@ flowchart TD
     Suppress["Mark leaf awaiting-theme — hide img/object"]
     Detect["ensureThemedNativeInkSvgView reads SVG"]
     Mount["Mount inlined SVG under embed preview host class"]
-    Theme["ink-svg-preview-theme.scss applies --text-normal"]
+    Theme["Preview theme applies --ink-stroke-fill"]
     Edit["Edit button switches to custom writing/drawing view"]
     Open --> Native --> Suppress --> Detect
     Detect --> Mount --> Theme
@@ -143,6 +143,8 @@ Native-leaf layout (sizing, scroll, centered media) lives in `src/logic/utils/sv
 
 ## See also
 
+- [Pens](pens.md) — Toolbar pens, thickness, and how strokes remember a pen
+- [Pen colour hierarchy](pen-colour-hierarchy.md) — One shared pen colour dominance order across all modes
 - [Embed preview SVG loading](embed-preview-svg-loading.md) — Why locked previews use `vault.read` + raw SVG
 - [Reading mode](reading-mode.md) — How Reading mode loads and shows embed previews
 - [Reading mode embed rendering](reading-mode-embed-rendering.md) — Reading mode implementation

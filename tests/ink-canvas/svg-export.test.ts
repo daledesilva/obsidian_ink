@@ -72,4 +72,29 @@ describe('svg-export', () => {
 		expect(svg).toContain(`fill="${DEFAULT_CONTENT_COLOUR_PRIMARY_STROKE}"`);
 		expect(svg).toContain(`class="${INK_SVG_STROKE_PATH_CLASS}"`);
 	});
+
+	test('renderStrokesToSvg bakes pen paper colour, emits pen CSS classes, and preserves penId/penName in metadata', () => {
+		const penStroke: InkStroke = {
+			...sampleStroke,
+			id: 'stroke-pen-1',
+			style: {
+				...DEFAULT_STROKE_STYLE,
+				size: 9.5,
+				color: '#0062ba',
+				penId: 'heading-1',
+				penName: 'Heading 1',
+				penColorId: 'blue',
+			},
+		};
+		const snapshot: InkCanvasSnapshot = {
+			...emptySnapshot,
+			strokes: [penStroke],
+		};
+
+		const svg = renderStrokesToSvg([penStroke], snapshot);
+		expect(svg).toContain('class="ink-type-stroke ink-color-primary ink-pen-color-blue ink-pen-heading-1"');
+		expect(svg).not.toContain('fill="#000000"');
+		expect(svg).toContain('"penId":"heading-1"');
+		expect(svg).toContain('"penName":"Heading 1"');
+	});
 });

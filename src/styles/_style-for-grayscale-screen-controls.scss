@@ -79,6 +79,7 @@ $ink-grayscale-screen-canvas-on-light-theme: #ffffff;
 @mixin ink-grayscale-screen-icon-buttons {
 	.ink_menu-bar button,
 	.ink_tool-menu button,
+	.ink_pen-bar .ink_pen-add-button,
 	.ink_extended-writing-menu button,
 	.ink_extended-drawing-menu button,
 	.ink_transition_menu button,

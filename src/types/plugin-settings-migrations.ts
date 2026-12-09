@@ -4,6 +4,7 @@
 import { PluginSettings_0_4_0 } from './plugin-settings_0_4_0';
 import { PluginSettings_0_5_0, DEFAULT_PLUGIN_SETTINGS_0_5_0 } from './plugin-settings_0_5_0';
 import { PluginSettings } from './types-map';
+import { normalizeInkPens, resolveActiveInkPenId } from 'src/pens/pen-types';
 
 ///////////
 ///////////
@@ -41,6 +42,14 @@ export function migrateOutdatedSettings(raw: Record<string, unknown>): PluginSet
 		settings.drawingAutoTranscribeChangeThresholdPercent =
 			DEFAULT_PLUGIN_SETTINGS_0_5_0.drawingAutoTranscribeChangeThresholdPercent;
 	}
+
+	// Additive fields for customizable pen types
+	if (!Array.isArray(settings.pens) || settings.pens.length === 0) {
+		settings.pens = normalizeInkPens(undefined);
+	} else {
+		settings.pens = normalizeInkPens(settings.pens);
+	}
+	settings.activePenId = resolveActiveInkPenId(settings.pens, settings.activePenId);
 
 	// Undo mistaken 0.6.0 settingsVersion bump from an earlier build
 	if (settings.settingsVersion === '0.6.0') {

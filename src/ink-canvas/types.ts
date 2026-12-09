@@ -1,4 +1,5 @@
 import type { StrokeOptions } from 'perfect-freehand';
+import type { PenColorId } from 'src/pens/pen-types';
 import { identityStrokePressureEasing, inkStrokeUsesPenEasing, penStrokePressureEasing } from './stroke-easing';
 import { INK_STROKE_ZOOM_REFERENCE } from './stroke-zoom-scale';
 
@@ -25,8 +26,14 @@ export interface InkStrokeStyle {
 	 * Omitted on legacy strokes; easing falls back to `simulatePressure === false` ⇒ pen curve.
 	 */
 	inputKind?: 'pen' | 'mouse';
-	/** Fill colour (CSS). */
+	/** Fill colour (CSS or baked light-mode hex). */
 	color: string;
+	/** Stable unique ID of the pen used to draw this stroke (omitted on legacy strokes). */
+	penId?: string;
+	/** Display name of the pen at the time the stroke was drawn (omitted on legacy strokes). */
+	penName?: string;
+	/** Fallback palette colour ID so deleted/foreign pens still adapt to themes. */
+	penColorId?: PenColorId;
 	/**
 	 * Camera zoom when the stroke was captured (reference {@link INK_STROKE_ZOOM_REFERENCE}).
 	 * Drives mergeNearDuplicate scaling on re-render; streamline/smoothing are stored already scaled.

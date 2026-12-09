@@ -4,6 +4,7 @@ import { App, ButtonComponent, Notice, PluginSettingTab, Setting, SliderComponen
 import InkPlugin from "src/main";
 import MyPlugin from "src/main";
 import { ConfirmationModal } from "src/components/dom-components/modals/confirmation-modal/confirmation-modal";
+import { PenManagerModal } from "src/components/dom-components/modals/pen-manager-modal/pen-manager-modal";
 import { DEFAULT_SETTINGS } from 'src/types/plugin-settings';
 import { showWelcomeTips } from 'src/components/dom-components/welcome-notice';
 import { showRecentChanges } from 'src/components/dom-components/version-notices';
@@ -439,6 +440,17 @@ function insertHighLevelSettings(
 			toggle.onChange((value: boolean) => {
 				setHighContrastUserInterface(value);
 				applyHighContrastUserInterfaceBodyClass();
+			});
+		});
+
+	new Setting(containerEl)
+		.setClass('ddc_ink_setting')
+		.setName('Pens')
+		.setDesc('Manage pen types, colours, and stroke thicknesses.')
+		.addButton((button) => {
+			button.setButtonText('Manage pens…');
+			button.onClick(() => {
+				new PenManagerModal(plugin, { initialView: 'manage' }).open();
 			});
 		});
 

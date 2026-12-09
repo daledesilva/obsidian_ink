@@ -8,6 +8,8 @@ import { computePrimaryMenuBarTop } from 'src/logic/utils/menu-bar-scroll-positi
 
 export interface PrimaryMenuBarProps {
     children: React.ReactNode,
+    /** Optional second row inside the sticky primary bar (e.g. pen type selector). */
+    secondaryRow?: React.ReactNode,
 }
 
 /** Sticky top menu bar for the ink editors; keeps itself clear of the note scroller. */
@@ -51,9 +53,19 @@ export const PrimaryMenuBar = (props: PrimaryMenuBarProps) => {
             className = {classNames([
                 'ink_primary-menu-bar',
                 menuActive && 'ddc_ink_active',
+                props.secondaryRow && 'ink_primary-menu-bar--has-pen-bar',
             ])}
         >
-            {props.children}
+            {props.secondaryRow ? (
+                <>
+                    <div className="ink_primary-menu-bar-top-row">
+                        {props.children}
+                    </div>
+                    {props.secondaryRow}
+                </>
+            ) : (
+                props.children
+            )}
         </div>
     </>;
 

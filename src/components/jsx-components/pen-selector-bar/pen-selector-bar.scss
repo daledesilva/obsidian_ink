@@ -1,0 +1,97 @@
+@use '../../../styles/ink-control-ink' as inkControlInk;
+
+.ink_pen-bar {
+	pointer-events: none;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	max-width: 100%;
+}
+
+.ink_pen-bar-scroll {
+	pointer-events: auto;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	max-width: 100%;
+	overflow-x: auto;
+	scrollbar-width: none;
+	padding: 4px;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.ink_pen-pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 28px;
+	height: 28px;
+	padding: 0 7px !important;
+	border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--text-normal) 18%, transparent);
+	font-size: 12px;
+	font-weight: var(--font-semibold);
+	line-height: 1;
+	white-space: nowrap;
+	flex-shrink: 0;
+	cursor: pointer;
+	pointer-events: auto;
+	box-shadow: none;
+	transition: transform 0.12s ease, box-shadow 0.12s ease;
+
+	&:hover {
+		transform: scale(1.06);
+	}
+
+	&.sortable-chosen {
+		cursor: grabbing;
+	}
+
+	&.is-selected {
+		box-shadow:
+			0 0 0 2px var(--background-primary),
+			0 0 0 4px var(--text-normal);
+		transform: scale(1.06);
+	}
+
+	svg {
+		width: 14px !important;
+		height: 14px !important;
+		display: block;
+	}
+}
+
+.ink_pen-pill-display {
+	line-height: 1;
+	letter-spacing: -0.02em;
+}
+
+.ink_pen-add-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0 !important;
+	border-radius: 999px;
+	flex-shrink: 0;
+	pointer-events: auto;
+	background-color: var(--interactive-normal);
+	color: inkControlInk.$ink-control-icon-ink;
+	cursor: pointer;
+
+	&:hover {
+		background-color: var(--interactive-hover);
+		color: var(--text-normal);
+	}
+
+	svg {
+		width: 15px !important;
+		height: 15px !important;
+	}
+}

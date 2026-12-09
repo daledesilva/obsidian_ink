@@ -6,7 +6,10 @@ import {
 	PORTAL_DEVICE_LABEL_FALLBACK,
 	resolvePortalDeviceLabelFromHints,
 } from 'src/logic/almostuseful/portal-device-label';
-import { ALMOSTUSEFUL_DEVICE_STORAGE_SUFFIX } from 'src/logic/almostuseful/almostuseful-constants';
+import {
+	ALMOSTUSEFUL_CLIENT_ID,
+	ALMOSTUSEFUL_DEVICE_STORAGE_SUFFIX,
+} from 'src/logic/almostuseful/almostuseful-constants';
 import { fetchLocally, saveLocally } from 'src/logic/utils/storage';
 
 /////////
@@ -23,15 +26,28 @@ interface NavigatorUserAgentData {
 	getHighEntropyValues?: (hints: string[]) => Promise<{ model?: string }>;
 }
 
-/** Stable random id for this install, created once and kept in device-local storage. */
+/**
+ * Deterministic OS-derived device id on desktop (survives cleared localStorage
+ * and reinstalls), with cached random fallback on mobile/unsupported hosts.
+ */
 export async function readOrCreateAlmostUsefulDeviceInstall(): Promise<AlmostUsefulDeviceInstall> {
 	const existing = fetchLocally(ALMOSTUSEFUL_DEVICE_STORAGE_SUFFIX);
+	const deviceLabel = await almostUsefulDeviceLabel();
+
+	const derived = await deriveDesktopDeviceId();
+	if (derived) {
+		if (existing !== derived) {
+			saveLocally(ALMOSTUSEFUL_DEVICE_STORAGE_SUFFIX, derived);
+		}
+		return { deviceId: derived, deviceLabel };
+	}
+
 	if (typeof existing === 'string' && DEVICE_ID_PATTERN.test(existing)) {
-		return { deviceId: existing, deviceLabel: await almostUsefulDeviceLabel() };
+		return { deviceId: existing, deviceLabel };
 	}
 	const deviceId = mintAlmostUsefulDeviceId();
 	saveLocally(ALMOSTUSEFUL_DEVICE_STORAGE_SUFFIX, deviceId);
-	return { deviceId, deviceLabel: await almostUsefulDeviceLabel() };
+	return { deviceId, deviceLabel };
 }
 
 /** Label for the portal Connected Apps row — recomputed each login so detection fixes apply on re-auth. */
@@ -122,6 +138,93 @@ async function readHardwareProbe(
 		const trimmed = output.trim();
 		if (!trimmed) return null;
 		return trimmed;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Derives a deterministic SHA-256 hex `device_id` from the desktop OS machine
+ * UUID so reinstalls and cleared Obsidian storage reuse the same portal slot.
+ * Never sends the raw hardware/OS identifier to the portal.
+ */
+async function deriveDesktopDeviceId(): Promise<string | null> {
+	if (!Platform.isDesktop) return null;
+
+	let platformTag: string | null = null;
+	let nativeId: string | null = null;
+
+	if (Platform.isMacOS) {
+		platformTag = 'macos';
+		nativeId = await readMacPlatformUuid();
+	} else if (Platform.isWin) {
+		platformTag = 'windows';
+		nativeId = await readWindowsMachineGuid();
+	} else if (Platform.isLinux) {
+		platformTag = 'linux';
+		nativeId = await readLinuxMachineId();
+	}
+
+	if (!platformTag || !nativeId) return null;
+	const seed = `almostuseful:device:v1:${ALMOSTUSEFUL_CLIENT_ID}:${platformTag}:${nativeId}`;
+	const digest = await sha256Hex(seed);
+	if (!digest || !DEVICE_ID_PATTERN.test(digest)) return null;
+	return digest;
+}
+
+async function readMacPlatformUuid(): Promise<string | null> {
+	const output = await readHardwareProbe(
+		'/usr/sbin/ioreg',
+		['-rd1', '-c', 'IOPlatformExpertDevice'],
+		2000,
+	);
+	if (!output) return null;
+	const match = output.match(/"IOPlatformUUID"\s*=\s*"([^"]+)"/);
+	const uuid = match?.[1]?.trim();
+	return uuid || null;
+}
+
+async function readWindowsMachineGuid(): Promise<string | null> {
+	const output = await readHardwareProbe(
+		'reg',
+		['query', 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'],
+		2000,
+	);
+	if (!output) return null;
+	const match = output.match(/MachineGuid\s+REG_\w+\s+(\S+)/i);
+	const guid = match?.[1]?.trim();
+	return guid || null;
+}
+
+async function readLinuxMachineId(): Promise<string | null> {
+	try {
+		const fs = await import('fs');
+		for (const candidate of ['/etc/machine-id', '/var/lib/dbus/machine-id']) {
+			try {
+				const raw = fs.readFileSync(candidate, 'utf8').trim();
+				if (raw) return raw;
+			} catch {
+				// Try next candidate path.
+			}
+		}
+		return null;
+	} catch {
+		return null;
+	}
+}
+
+async function sha256Hex(input: string): Promise<string | null> {
+	const subtle = globalThis.crypto?.subtle;
+	if (subtle && typeof subtle.digest === 'function') {
+		const bytes = new TextEncoder().encode(input);
+		const hashBuffer = await subtle.digest('SHA-256', bytes);
+		return Array.from(new Uint8Array(hashBuffer), (byte) =>
+			byte.toString(16).padStart(2, '0'),
+		).join('');
+	}
+	try {
+		const nodeCrypto = await import('crypto');
+		return nodeCrypto.createHash('sha256').update(input, 'utf8').digest('hex');
 	} catch {
 		return null;
 	}

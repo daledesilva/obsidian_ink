@@ -180,7 +180,10 @@ export function DrawingEditor(props: DrawingEditorProps) {
 			transcriptionSessionRegisteredRef.current = false;
 			// Note/tab close never calls saveAndHalt. Finish the last save then unregister
 			// so a held transcript is written before enqueueAuto reads disk strokes.
-			void Promise.resolve(completeSave()).finally(() => {
+			// Skip the write when nothing changed: a stale copy would overwrite strokes synced
+			// in from another device. Legacy files still save so they convert to ink-canvas.
+			const shouldSaveOnClose = hasUnsavedChangesRef.current || isLegacyInkFileRef.current;
+			void Promise.resolve(shouldSaveOnClose ? completeSave() : undefined).finally(() => {
 				return unregisterTranscriptionEditorSession(props.drawingFile.path);
 			});
 		};

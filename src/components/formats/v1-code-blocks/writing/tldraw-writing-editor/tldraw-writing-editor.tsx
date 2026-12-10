@@ -20,7 +20,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { getInkFileData } from 'src/components/formats/v1-code-blocks/utils/getInkFileData';
 import { verbose } from 'src/logic/utils/universal-dev-logging';
 import { showLegacyInkUnlockNotice } from 'src/logic/utils/legacy-ink-notice';
-import { FingerBlocker } from './finger-blocker/finger-blocker';
+import { FingerBlocker } from '../../drawing/tldraw-drawing-editor/finger-blocker/finger-blocker';
 
 ///////
 ///////

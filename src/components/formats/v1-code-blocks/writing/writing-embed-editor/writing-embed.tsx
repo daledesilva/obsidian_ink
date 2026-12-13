@@ -52,8 +52,6 @@ export function WritingEmbed_v1 (props: {
 	const editorControlsRef = useRef<WritingEditorControls_v1>();
 	// const previewFilePath = getPreviewFileResourcePath(props.plugin, props.fileRef)
 	// const [embedId] = useState<string>(nanoid());
-	// const activeEmbedId = useSelector((state: GlobalSessionState) => state.activeEmbedId);
-	// const dispatch = useDispatch();
 
 	const setEmbedState = useSetAtom(embedStateAtom_v1);
 	
@@ -61,7 +59,6 @@ export function WritingEmbed_v1 (props: {
 	React.useEffect( () => {
 		//console.log('EMBED mounted')
 		if(embedShouldActivateImmediately()) {
-			// dispatch({ type: 'global-session/setActiveEmbedId', payload: embedId })
 			window.setTimeout( () => {
 				switchToEditMode();
 			},200);	// TODO: Why is there a delay?

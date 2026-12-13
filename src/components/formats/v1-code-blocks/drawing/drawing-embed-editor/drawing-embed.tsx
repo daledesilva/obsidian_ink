@@ -60,15 +60,12 @@ export function DrawingEmbed_v1 (props: {
 	const embedAspectRatioRef = useRef<number>(props.aspectRatio || DRAWING_INITIAL_ASPECT_RATIO);
 	// const previewFilePath = getPreviewFileResourcePath(props.plugin, props.fileRef)
 	// const [embedId] = useState<string>(nanoid());
-	// const activeEmbedId = useSelector((state: GlobalSessionState) => state.activeEmbedId);
-	// const dispatch = useDispatch();
 
 	const setEmbedState = useSetAtom(embedStateAtom);
 
 	// On first mount
 	React.useEffect( () => {
 		if(embedShouldActivateImmediately()) {
-			// dispatch({ type: 'global-session/setActiveEmbedId', payload: embedId })
 			window.setTimeout( () => {
 				switchToEditMode();
 			},200);

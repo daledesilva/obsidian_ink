@@ -12,7 +12,7 @@ import {
     EditorView,
     WidgetType,
 } from "@codemirror/view";
-import { editorEditorField, editorInfoField, editorLivePreviewField, MarkdownView, normalizePath, Notice, TFile } from 'obsidian';
+import { editorEditorField, MarkdownView, normalizePath, Notice, TFile } from 'obsidian';
 import InkPlugin from 'src/main';
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -47,6 +47,7 @@ import { embedsInEditModeAtom_v2 } from 'src/components/formats/current/drawing/
 import { getWorkspaceLeafForEditorView } from 'src/logic/undo-redo/workspace-leaf-from-cm';
 import { applyCommonAncestorStyling } from 'src/logic/utils/embed';
 import { parseInkEmbedRefreshEffectValue, type InkEmbedRefreshRequest } from '../../ink-embeds-extension/ink-embed-refresh';
+import { getInkEmbedHost } from '../../ink-embeds-extension/ink-embed-host';
 import { readWritingFileAspectRatio } from 'src/logic/utils/writing-embed-aspect-ratio';
 import { debug, error } from 'src/logic/utils/universal-dev-logging';
 import {
@@ -563,13 +564,9 @@ const embedStateField: StateField<DecorationSet> = StateField.define<DecorationS
     update(prevEmbeds: DecorationSet, transaction: Transaction): DecorationSet {
         const { plugin } = getGlobals();
 
-        // Read from transaction.state rather than getActiveViewOfType(MarkdownView): Canvas note
-        // cards host a Live Preview CM6 editor while the active workspace leaf is still CanvasView.
-        const isLivePreview = transaction.state.field(editorLivePreviewField, false) ?? false;
-        if (!isLivePreview) return Decoration.none;
-
-        const editorInfo = transaction.state.field(editorInfoField, false);
-        const mdFile = editorInfo?.file ?? plugin.app.workspace.getActiveViewOfType(MarkdownView)?.file ?? null;
+        const host = getInkEmbedHost(plugin, transaction.state);
+        if (!host.isLivePreview) return Decoration.none;
+        const mdFile = host.mdFile;
         if (!mdFile) return prevEmbeds;
 
         const firstRun = prevEmbeds.size === 0;

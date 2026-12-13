@@ -114,8 +114,6 @@ export function WritingEmbed (props: {
 	const defaultInitialWidth = 700;
 	// const previewFilePath = getPreviewFileResourcePath(props.plugin, props.fileRef)
 	// const [embedId] = useState<string>(nanoid());
-	// const activeEmbedId = useSelector((state: GlobalSessionState) => state.activeEmbedId);
-	// const dispatch = useDispatch();
 
 	const setEmbedsInEditMode = useSetAtom(embedsInEditModeAtom);
 	const embedsInEditMode = useAtomValue(embedsInEditModeAtom);

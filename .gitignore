@@ -56,3 +56,6 @@ qa-test-vault/*
 .cursor/adb-logcat*
 .cursor/monitor-ingest-live.log
 .cursor/logs/
+
+# Obsidian app bundle (local reference only, not part of this plugin)
+/app.js

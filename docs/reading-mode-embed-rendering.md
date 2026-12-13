@@ -54,7 +54,7 @@ Reading mode’s native image renderer would size the embed from the pipe dimens
 1. User opens a note in Reading mode.
 2. Obsidian renders `![InkDrawing](<path>) [Edit Drawing](<url>?type=inkDrawing&width=…&aspectRatio=…&viewBox…=…)`.
 3. `registerReadingModeInkEmbeds` post-processor runs on each preview section (or on the full `.markdown-preview-view` during PDF export — see [PDF export](#pdf-export)).
-4. `findReadingModeInkEmbedCandidates` locates `internal-embed` / `img` + sibling Edit link, parses settings, resolves `TFile` via `context.sourcePath`.
+4. `findReadingModeInkEmbedCandidates` locates `internal-embed` / `img` markers (matching either the `InkWriting`/`InkDrawing` placeholders or `.svg` markers paired with a following Ink Edit link, so transcribed alt text still matches) + sibling Edit link, parses settings, resolves `TFile` via `context.sourcePath`.
 5. Native block is replaced with `InkReadingEmbedHost` (`MarkdownRenderChild`).
 6. Host mounts `DrawingEmbedPreview` or `WritingEmbedPreview` inside a sized `.ddc_ink_resize-container`.
 7. Drawing embeds call `applyReadingModeAncestorStyling` for full-bleed; writing embeds receive the embed-block class only (same as Live Preview).
@@ -149,8 +149,9 @@ The flag is threaded from the embed extension through `DrawingEmbedWidget` and `
 6. **PDF export uses a full-page post-processor root** — See [PDF export](#pdf-export). Do not remove `FULL_PAGE_PREVIEW_ROOT_SELECTOR` or revert to section-only scan roots without testing reframed drawing exports.
 7. **Do not run stale-host remount synchronously after mounting on full-page roots** — Causes a React race and can hang the export progress bar; see [PDF export § Lifecycle constraints](#lifecycle-constraints-on-full-page-export).
 8. **Drawing embed centering is CSS, not inline literals** — `.ddc_ink_drawing-embed .ddc_ink_resize-container` owns `position` / `left: 50%` / `translate: -50%`. `applyReadingModeEmbedDimensions` only sets dynamic width/height/maxWidth (Obsidian `no-static-styles-assignment`). Writing width `100%` comes from writing-embed SCSS.
-9. **Dark native `img` before inline mount** — See [Ink colours and theming](ink-colours-and-theming.md#dark-mode-native-image-fallback-reading-mode). Do not remove the global theme import from `main.ts` without another path for that fallback.
-10. **Never apply the default viewBox when the URL had none** — See [Resolving the drawing preview viewBox](#resolving-the-drawing-preview-viewbox). The default `0 0 500 281` crops drawings whose real content sits elsewhere.
+9. **Dark native `img` before inline mount** — `ink-svg-preview-theme.scss` inverts fallback `img:is([alt="InkWriting"], [alt="InkDrawing"])` in `.theme-dark :is(.markdown-preview-view, .markdown-source-view)` (covering Reading mode, Source mode, and Canvas text cards with no backing `TFile`). See [Ink colours and theming](ink-colours-and-theming.md#dark-mode-native-image-fallback-reading-mode). Do not remove the global theme import from `main.ts` without another path for that fallback.
+10. **Transcribed embeds replace the `InkWriting`/`InkDrawing` alt text** — `findReadingModeInkEmbedCandidates` must not match only `[alt="InkWriting"]` / `[alt="InkDrawing"]`, or transcribed ink embeds stay as raw uninverted `#000000` `<img>` tags in dark Reading mode and on Canvas cards. It also matches `.svg` embed markers paired with a following Ink Edit link and, when multiple SVG markers appear in the same block, prefers the marker immediately preceding the shared Edit link in document order.
+11. **Never apply the default viewBox when the URL had none** — See [Resolving the drawing preview viewBox](#resolving-the-drawing-preview-viewbox). The default `0 0 500 281` crops drawings whose real content sits elsewhere.
 
 ## See also
 

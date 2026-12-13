@@ -12,7 +12,7 @@ import {
     EditorView,
     WidgetType,
 } from "@codemirror/view";
-import { editorLivePreviewField, MarkdownView, normalizePath, Notice, TFile } from 'obsidian';
+import { editorEditorField, editorInfoField, editorLivePreviewField, MarkdownView, normalizePath, Notice, TFile } from 'obsidian';
 import InkPlugin from 'src/main';
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -563,14 +563,14 @@ const embedStateField: StateField<DecorationSet> = StateField.define<DecorationS
     update(prevEmbeds: DecorationSet, transaction: Transaction): DecorationSet {
         const { plugin } = getGlobals();
 
-        const activeView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-        const activeEditor = activeView?.editor;
-        if (!activeEditor) return prevEmbeds;
-
-        // @ts-expect-error, not typed
-        const cmEditorView = activeEditor.cm as EditorView;
-        const isLivePreview = cmEditorView.state.field(editorLivePreviewField);
+        // Read from transaction.state rather than getActiveViewOfType(MarkdownView): Canvas note
+        // cards host a Live Preview CM6 editor while the active workspace leaf is still CanvasView.
+        const isLivePreview = transaction.state.field(editorLivePreviewField, false) ?? false;
         if (!isLivePreview) return Decoration.none;
+
+        const editorInfo = transaction.state.field(editorInfoField, false);
+        const mdFile = editorInfo?.file ?? plugin.app.workspace.getActiveViewOfType(MarkdownView)?.file ?? null;
+        if (!mdFile) return prevEmbeds;
 
         const firstRun = prevEmbeds.size === 0;
 
@@ -611,7 +611,6 @@ const embedStateField: StateField<DecorationSet> = StateField.define<DecorationS
             : { enter: iterateCallback };
 
         function iterateCallback(syntaxNodeRef: SyntaxNodeRef): boolean | void {
-            const mdFile = activeView?.file;
             if (!mdFile) return true; // continue traversal
 
             const {embedLinkInfo, alterFlow} = detectMarkdownEmbedLink(mdFile, syntaxNodeRef, transaction);
@@ -707,10 +706,10 @@ function updateWidgetHighlights(transaction: Transaction, decorations: Decoratio
     const { plugin } = getGlobals();
     const activeView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
     const activeEditor = activeView?.editor;
-    if (!activeEditor) return;
-
-    // @ts-expect-error, not typed
-    const view = activeEditor.cm as EditorView;
+    const view = transaction.state.field(editorEditorField, false)
+        // @ts-expect-error, not typed
+        ?? (activeEditor?.cm as EditorView | undefined);
+    if (!view) return;
     
     // Build a map of widget positions and their highlight states
     const widgetHighlightStates = new Map<string, boolean>();

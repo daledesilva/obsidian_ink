@@ -39,7 +39,8 @@ export function findReadingModeInkEmbedCandidates(
 	for (const embedKind of ['drawing', 'writing'] as const) {
 		const altText = INK_EMBED_ALT_BY_KIND[embedKind];
 		const editLinkFragment = INK_EDIT_LINK_FRAGMENT_BY_KIND[embedKind];
-		const markerSelector = `.internal-embed[alt="${altText}"], img[alt="${altText}"]`;
+		// Match default placeholder alt text and transcribed SVG embeds paired with an Ink Edit link.
+		const markerSelector = `.internal-embed[alt="${altText}"], img[alt="${altText}"], .internal-embed[src$=".svg"], img[src*=".svg"]`;
 		const markerEls = rootEl.querySelectorAll<HTMLElement>(markerSelector);
 
 		markerEls.forEach((embedMarkerEl) => {
@@ -102,8 +103,16 @@ function preferReadingModeEmbedMarker(
 	candidate: ReadingModeInkEmbedCandidate,
 	incumbent: ReadingModeInkEmbedCandidate,
 ): boolean {
-	const candidateScore = readingModeEmbedMarkerScore(candidate.embedMarkerEl);
-	const incumbentScore = readingModeEmbedMarkerScore(incumbent.embedMarkerEl);
+	const candidateEl = candidate.embedMarkerEl;
+	const incumbentEl = incumbent.embedMarkerEl;
+	if (!candidateEl.contains(incumbentEl) && !incumbentEl.contains(candidateEl)) {
+		const position = incumbentEl.compareDocumentPosition(candidateEl);
+		// Prefer the marker immediately preceding the shared Edit link (later in document order).
+		if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) return true;
+		if ((position & Node.DOCUMENT_POSITION_PRECEDING) !== 0) return false;
+	}
+	const candidateScore = readingModeEmbedMarkerScore(candidateEl);
+	const incumbentScore = readingModeEmbedMarkerScore(incumbentEl);
 	return candidateScore > incumbentScore;
 }
 

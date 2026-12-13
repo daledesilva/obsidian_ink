@@ -157,4 +157,50 @@ describe('findReadingModeInkEmbedCandidates', () => {
 		expect(candidates[0].partialEmbedFilepath).toBe('Ink/Drawing/reading-mode-drawing.svg');
 		expect(candidates[0].embeddedFile).toBe(mockFile);
 	});
+
+	it('finds a transcribed writing embed whose alt text replaced the InkWriting placeholder', () => {
+		const root = document.createElement('div');
+		root.innerHTML = `
+			<div class="el-p">
+				<p dir="auto">
+					<span alt="Meeting action items" src="Ink/Writing/transcribed.svg" class="internal-embed media-embed image-embed is-loaded">
+						<img alt="Meeting action items" src="app://obsidian.md/Ink/Writing/transcribed.svg?t=123">
+					</span>
+					<a class="external-link" href="https://youtu.be/2arL1jh8ihA?type=inkWriting&aspectRatio=2.500">Edit Writing</a>
+				</p>
+			</div>
+		`;
+
+		const mockFile = { path: 'Ink/Writing/transcribed.svg' };
+		const candidates = findReadingModeInkEmbedCandidates(
+			mockApp((path) => (path === 'Ink/Writing/transcribed.svg' ? mockFile : null)),
+			root,
+			'notes/example.md',
+		);
+
+		expect(candidates).toHaveLength(1);
+		expect(candidates[0].embedKind).toBe('writing');
+		expect(candidates[0].partialEmbedFilepath).toBe('Ink/Writing/transcribed.svg');
+		expect(candidates[0].embeddedFile).toBe(mockFile);
+	});
+
+	it('prefers the SVG marker immediately preceding the Edit link when another SVG appears earlier in the same block', () => {
+		const root = document.createElement('div');
+		root.innerHTML = `
+			<p>
+				<span class="internal-embed" alt="Logo" src="Assets/logo.svg"></span>
+				<span class="internal-embed" alt="Handwritten note" src="Ink/Writing/note.svg"></span>
+				<a href="https://example.com?type=inkWriting&aspectRatio=2.500">Edit Writing</a>
+			</p>
+		`;
+
+		const candidates = findReadingModeInkEmbedCandidates(
+			mockApp((path) => ({ path })),
+			root,
+			'notes/example.md',
+		);
+
+		expect(candidates).toHaveLength(1);
+		expect(candidates[0].partialEmbedFilepath).toBe('Ink/Writing/note.svg');
+	});
 });

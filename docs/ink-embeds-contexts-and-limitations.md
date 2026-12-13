@@ -30,6 +30,8 @@ flowchart TD
 | Admonition code blocks | Yes | No | No | Content parsed as code, opaque to markdown parser |
 | Source mode | N/A | No | N/A | Live Preview only; extensions return `Decoration.none` |
 | Reading mode | N/A | Yes | No | Preview-only; sizing matches LP — see [Reading mode embed rendering](reading-mode-embed-rendering.md) |
+| Canvas note cards | Yes | Yes | Yes | Reading post-processor when unselected; Live Preview widget inside Canvas card editor when editing — see [Canvas cards](#canvas-cards) |
+| Canvas text cards | N/A | Yes | No | Reading post-processor when unselected; no backing `.md` file in edit mode (falls back to dark-inverted native `<img>`) |
 | PDF export | N/A | Yes | No | Same post-processor path as Reading mode; full-page root — see [PDF export](reading-mode-embed-rendering.md#pdf-export) |
 
 ## Supported contexts
@@ -62,6 +64,14 @@ In Source mode, Obsidian shows raw markdown. Ink embed extensions intentionally 
 
 Embeds display in Reading mode with the same preview sizing and layout as Live Preview (read-only — no in-place editing). Implemented via a markdown post-processor. See [Reading mode embed rendering](reading-mode-embed-rendering.md).
 
+### Canvas cards
+
+Notes containing ink embeds can be placed on an Obsidian Canvas as file cards or pasted into text cards:
+
+- **Unselected (reading view):** Obsidian renders the card via `.markdown-embed` / `.markdown-preview-view`, so `registerReadingModeInkEmbeds` replaces both placeholder (`InkWriting` / `InkDrawing`) and transcribed `.svg` embeds with theme-aware inline SVG previews.
+- **Editing a note card (Live Preview):** Entering edit mode mounts a CodeMirror 6 Live Preview editor inside the card (within `iframe.embed-iframe`) while the active workspace leaf remains `CanvasView`. Both `embedStateFieldWriting` and `embedStateField` (drawing) read `editorLivePreviewField`, `editorInfoField`, and `editorEditorField` from `transaction.state` rather than `app.workspace.getActiveViewOfType(MarkdownView)` so Ink widgets mount inside Canvas cards instead of falling back to raw uninverted `#000000` images.
+- **Editing a text card:** Canvas text cards have no backing markdown `TFile` (`editorInfo.file` is `null`), so Live Preview widgets do not mount. `ink-svg-preview-theme.scss` inverts fallback `img:is([alt="InkWriting"], [alt="InkDrawing"])` inside `.theme-dark :is(.markdown-preview-view, .markdown-source-view)` so baked black strokes remain readable in dark mode.
+
 ### PDF export
 
 **Export to PDF** uses Obsidian’s print renderer, not Live Preview widgets. Ink’s reading-mode post-processor must run on the temporary print DOM so drawing reframes (`viewBox`), width, and aspect ratio match what you see in Reading mode. See [Reading mode embed rendering — PDF export](reading-mode-embed-rendering.md#pdf-export).
@@ -72,6 +82,7 @@ Embeds display in Reading mode with the same preview sizing and layout as Live P
 2. **Live Preview vs Source** — Ink embeds exist only in Live Preview. Any view that uses raw markdown (Source mode, or collapsed column markup during edit) will not show interactive embeds.
 3. **Column plugins** — Community column plugins (Obsidian Columns, Multi-Column Markdown, MCL) rely on Live Preview’s rendered output. When you focus on editing that region, Obsidian may switch to a source representation, bypassing the widget pipeline.
 4. **Code fences** — Content inside ` ```...` code blocks is never parsed as markdown; ink embed syntax there is treated as literal text.
+5. **Do not gate CM6 embed state fields on `getActiveViewOfType(MarkdownView)`** — On Canvas, the active leaf is `CanvasView`, so looking up the active `MarkdownView` returns `null` and silently disables Live Preview widgets in Canvas note cards, causing baked `#000000` SVGs to blend into dark-mode backgrounds. Always read `editorLivePreviewField`, `editorInfoField`, and `editorEditorField` from `transaction.state`.
 
 ## See also
 

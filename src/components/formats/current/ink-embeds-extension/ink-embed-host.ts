@@ -1,5 +1,5 @@
 import { EditorState, Facet } from '@codemirror/state';
-import { editorInfoField, editorLivePreviewField, MarkdownView, TFile } from 'obsidian';
+import { editorInfoField, editorLivePreviewField, MarkdownView, normalizePath, TFile } from 'obsidian';
 import type InkPlugin from 'src/main';
 
 /**
@@ -16,6 +16,18 @@ export type InkEmbedHost = {
 };
 
 /**
+ * Resolve a host-supplied source path to a vault file. Accepts vault paths in any slash style or
+ * with a leading slash, and falls back to link-style resolution (e.g. a missing `.md` extension).
+ */
+function resolveSourceFile(plugin: InkPlugin, sourcePath: string): TFile | null {
+	const normalized = normalizePath(sourcePath);
+	return (
+		plugin.app.vault.getFileByPath(normalized) ??
+		plugin.app.metadataCache.getFirstLinkpathDest(normalized, '')
+	);
+}
+
+/**
  * Note and editor mode that embed decorations are built for, read from the editor's own state
  * so it works in Canvas cards and other plugins' editors where the active leaf is not a MarkdownView.
  * Resolution order for the note: source path facet, Obsidian's editor info, active MarkdownView.
@@ -25,7 +37,7 @@ export function getInkEmbedHost(plugin: InkPlugin, state: EditorState): InkEmbed
 
 	const sourcePath = state.facet(inkEmbedSourcePathFacet);
 	if (sourcePath !== null) {
-		return { mdFile: plugin.app.vault.getFileByPath(sourcePath), isLivePreview };
+		return { mdFile: resolveSourceFile(plugin, sourcePath), isLivePreview };
 	}
 
 	const editorInfo = state.field(editorInfoField, false);

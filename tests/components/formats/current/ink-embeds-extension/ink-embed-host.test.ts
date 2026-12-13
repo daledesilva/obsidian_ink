@@ -3,6 +3,7 @@ jest.mock('obsidian', () => {
 	return {
 		MarkdownView: class {},
 		TFile: class {},
+		normalizePath: (path: string) => path.replace(/\\/g, '/').replace(/^\/+/, ''),
 		editorLivePreviewField: StateField.define({
 			create: () => true,
 			update: (value: boolean) => value,
@@ -29,6 +30,10 @@ function makePlugin(activeView: unknown = null) {
 			vault: {
 				getFileByPath: (path: string) => (path === 'Cards/Card.md' ? { path } : null),
 			},
+			metadataCache: {
+				getFirstLinkpathDest: (linkpath: string) =>
+					linkpath === 'Cards/Card' ? { path: 'Cards/Card.md' } : null,
+			},
 			workspace: { getActiveViewOfType },
 		},
 	} as unknown as InkPlugin;
@@ -47,6 +52,16 @@ describe('getInkEmbedHost', () => {
 			isLivePreview: true,
 		});
 		expect(getActiveViewOfType).not.toHaveBeenCalled();
+	});
+
+	it('normalizes the source path and falls back to link resolution', () => {
+		const { plugin } = makePlugin();
+		const host = (path: string) =>
+			getInkEmbedHost(plugin, EditorState.create({ extensions: [inkEmbedSourcePathFacet.of(path)] })).mdFile;
+
+		expect(host('/Cards/Card.md')).toEqual({ path: 'Cards/Card.md' });
+		expect(host('Cards\\Card.md')).toEqual({ path: 'Cards/Card.md' });
+		expect(host('Cards/Card')).toEqual({ path: 'Cards/Card.md' });
 	});
 
 	it('returns no file when the source path does not resolve', () => {

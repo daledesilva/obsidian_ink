@@ -33,7 +33,7 @@ flowchart TD
 | Canvas note cards | Yes | Yes | Yes | Reading post-processor when unselected; Live Preview widget inside Canvas card editor when editing — see [Canvas cards](#canvas-cards) |
 | Canvas text cards | N/A | Yes | No | Reading post-processor when unselected; no backing `.md` file in edit mode (falls back to dark-inverted native `<img>`) |
 | PDF export | N/A | Yes | No | Same post-processor path as Reading mode; full-page root — see [PDF export](reading-mode-embed-rendering.md#pdf-export) |
-| Other plugins' editors | Not covered | Yes | Yes | Host adds `InkPlugin.getEmbeddableEditorExtensions(sourcePath)` to its Live Preview editor; links resolve from `sourcePath` |
+| Other plugins' editors | Not covered | Yes | Yes | Host adds `InkPlugin.getEmbeddableEditorExtensions(sourcePath)` to its Live Preview editor; links resolve from `sourcePath`; no undo/single-active-embed — see [Embeddable editor extensions](embeddable-editor-extensions.md) |
 
 ## Supported contexts
 

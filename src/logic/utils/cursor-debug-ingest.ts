@@ -14,6 +14,7 @@ import { Platform, requestUrl } from 'obsidian';
 import { getDefaultStore } from 'jotai';
 import { globalsAtom } from 'src/stores/global-store';
 import { inkDebugLog } from 'src/logic/utils/universal-dev-logging';
+import { isInkDevelopmentBuild } from 'src/logic/utils/ink-build-mode';
 
 ////////
 
@@ -59,6 +60,8 @@ function resolveSessionId(): string {
  * Prefers a baked LAN IPv4 whenever present so Windows/iPad reach this Mac over Wi‑Fi.
  */
 function resolveIngestUrl(): string | null {
+	// Release builds ignore the localStorage override too, so they never post logs anywhere.
+	if (!isInkDevelopmentBuild()) return null;
 	try {
 		const fromLocalStorage = window.localStorage.getItem(INK_DEBUG_INGEST_URL_LOCAL_STORAGE_KEY);
 		if (fromLocalStorage?.startsWith('http')) return fromLocalStorage;

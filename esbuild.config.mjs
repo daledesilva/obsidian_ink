@@ -28,9 +28,13 @@ function detectBuildHostLanIpv4() {
 	return '';
 }
 
-const inkDebugLanIpv4 = detectBuildHostLanIpv4();
-const inkDebugCursorSessionId = process.env.INK_DEBUG_CURSOR_SESSION_ID ?? '';
-const inkDebugIngestPath = process.env.INK_DEBUG_INGEST_PATH ?? '';
+const buildMode = process.argv[2];
+const prod = buildMode === 'production';
+
+// Debug ingest is dev-only: release builds never bake the build host's LAN IP or an ingest path.
+const inkDebugLanIpv4 = prod ? '' : detectBuildHostLanIpv4();
+const inkDebugCursorSessionId = prod ? '' : (process.env.INK_DEBUG_CURSOR_SESSION_ID ?? '');
+const inkDebugIngestPath = prod ? '' : (process.env.INK_DEBUG_INGEST_PATH ?? '');
 if (inkDebugLanIpv4) {
 	console.info(`[esbuild] INK_DEBUG_LAN_IPV4=${inkDebugLanIpv4} (baked for LAN ingest: Windows/iPad)`);
 }
@@ -208,8 +212,6 @@ if you want to view the source, please visit the github repository of this plugi
 */
 ` + buildEarlyDebugIngestBanner();
 
-const buildMode = process.argv[2];
-const prod = buildMode === 'production';
 const watch = buildMode === undefined;
 const emulateMobile = process.env.INK_EMULATE_MOBILE === 'true';
 
